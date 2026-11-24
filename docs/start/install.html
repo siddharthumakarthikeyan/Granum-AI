@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Install Granum · Granum documentation</title>
+  <meta name="description" content="Check build provenance, install the platform artifact, verify the running service, and understand optional training dependencies.">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="Install Granum · Granum documentation">
+  <meta property="og:description" content="Check build provenance, install the platform artifact, verify the running service, and understand optional training dependencies.">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="/Granum-AI/assets/og.jpg">
+  <link rel="canonical" href="https://granum.app/docs/start/install">
+  <link rel="icon" href="/Granum-AI/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/Granum-AI/styles.css">
+  <link rel="stylesheet" href="/Granum-AI/docs/docs.css">
+  <script>document.documentElement.classList.remove("no-js");</script>
+</head>
+<body class="doc-body">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header doc-header">
+    <div class="wrap">
+      <a class="brand" href="/Granum-AI/" aria-label="Granum home"><img src="/Granum-AI/assets/lockup-ink.svg" alt="Granum" width="128" height="32"></a>
+      <span class="doc-badge"><a href="/Granum-AI/docs">Docs</a></span>
+      <nav class="nav" id="nav" aria-label="Main">
+        <a href="/Granum-AI/#tour">Product</a>
+        <a href="/Granum-AI/#plans">Pilots</a>
+        <a href="/Granum-AI/docs/help/faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button class="doc-search-button" type="button" data-search aria-label="Search documentation">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3 3"/></svg>
+          <span>Search</span><kbd>/</kbd>
+        </button>
+        <a class="btn primary small" href="/Granum-AI/download">Download</a>
+        <button class="menu-button" type="button" aria-controls="doc-sidebar" aria-expanded="false" aria-label="Menu" data-sidebar-toggle>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="doc-shell">
+    <div class="doc-sidebar" id="doc-sidebar">
+      <nav class="doc-nav" aria-label="Documentation">
+<a class="doc-nav-home" href="/Granum-AI/docs">Start here</a>
+<details class="doc-nav-group" open><summary class="doc-nav-title">Start with Granum</summary><ul>
+<li><a href="/Granum-AI/docs/reference/features">Feature availability</a></li>
+<li><a href="/Granum-AI/docs/start/install" class="on" aria-current="page">Install Granum</a></li>
+<li><a href="/Granum-AI/docs/start/activate">Alpha access and licences</a></li>
+<li><a href="/Granum-AI/docs/start/first-project">Your first project</a></li>
+<li><a href="/Granum-AI/docs/start/the-loop">Run the loop once</a></li>
+<li><a href="/Granum-AI/docs/start/source">Run from source</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Guided aerial-data course</summary><ul>
+<li><a href="/Granum-AI/docs/course/start">Start the guided course</a></li>
+<li><a href="/Granum-AI/docs/course/setup">1. Prepare the workspace</a></li>
+<li><a href="/Granum-AI/docs/course/data">2. Understand the sample</a></li>
+<li><a href="/Granum-AI/docs/course/import">3. Import with preflight</a></li>
+<li><a href="/Granum-AI/docs/course/explore">4. Explore before changing labels</a></li>
+<li><a href="/Granum-AI/docs/course/baseline">5. Freeze an exploratory baseline</a></li>
+<li><a href="/Granum-AI/docs/course/review">6. Review, edit and recover</a></li>
+<li><a href="/Granum-AI/docs/course/train">7. Train the first model</a></li>
+<li><a href="/Granum-AI/docs/course/results">8. Read the model evidence</a></li>
+<li><a href="/Granum-AI/docs/course/compare">9. Make a controlled comparison</a></li>
+<li><a href="/Granum-AI/docs/course/handoff">10. Approve and export an excerpt</a></li>
+<li><a href="/Granum-AI/docs/course/backup">11. Back up, restore and share safely</a></li>
+<li><a href="/Granum-AI/docs/course/next">12. Move to your own project</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Concepts</summary><ul>
+<li><a href="/Granum-AI/docs/concepts/model">How Granum is organised</a></li>
+<li><a href="/Granum-AI/docs/concepts/projects">Projects and project types</a></li>
+<li><a href="/Granum-AI/docs/concepts/versions">Versions and lineage</a></li>
+<li><a href="/Granum-AI/docs/concepts/dataset-versions">Dataset versions</a></li>
+<li><a href="/Granum-AI/docs/concepts/verification">Verification and decisions</a></li>
+<li><a href="/Granum-AI/docs/concepts/identity">Image identity</a></li>
+<li><a href="/Granum-AI/docs/concepts/runs">Runs and metrics</a></li>
+<li><a href="/Granum-AI/docs/concepts/evidence">What the evidence is worth</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Bring data in</summary><ul>
+<li><a href="/Granum-AI/docs/guides/import">Import data</a></li>
+<li><a href="/Granum-AI/docs/guides/pull-from-projects">Build from existing projects</a></li>
+<li><a href="/Granum-AI/docs/guides/projects">Manage projects</a></li>
+<li><a href="/Granum-AI/docs/data/formats">Choose an import format</a></li>
+<li><a href="/Granum-AI/docs/data/tabular">Numbers labels and text</a></li>
+<li><a href="/Granum-AI/docs/data/images">Images and thumbnails</a></li>
+<li><a href="/Granum-AI/docs/data/video">Video frames and sequences<span class="doc-status planned">Not yet included</span></a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Explore and diagnose</summary><ul>
+<li><a href="/Granum-AI/docs/guides/browse">Browse images</a></li>
+<li><a href="/Granum-AI/docs/explore/workspace">Inspect tables and runs</a></li>
+<li><a href="/Granum-AI/docs/explore/charts">Build linked charts</a></li>
+<li><a href="/Granum-AI/docs/explore/calculations">Calculate derived columns</a></li>
+<li><a href="/Granum-AI/docs/explore/workflows">Save an analysis workflow</a></li>
+<li><a href="/Granum-AI/docs/explore/embeddings">Explore embedding space</a></li>
+<li><a href="/Granum-AI/docs/explore/trajectories">Follow samples across epochs</a></li>
+<li><a href="/Granum-AI/docs/explore/duplicates">Find duplicates leakage and outliers</a></li>
+<li><a href="/Granum-AI/docs/explore/health">Check dataset health</a></li>
+<li><a href="/Granum-AI/docs/explore/evaluation">Inspect model errors</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Review and improve</summary><ul>
+<li><a href="/Granum-AI/docs/guides/review">Review and verify</a></li>
+<li><a href="/Granum-AI/docs/guides/edit">Edit annotations</a></li>
+<li><a href="/Granum-AI/docs/data/boxes">Bounding boxes and rotated boxes</a></li>
+<li><a href="/Granum-AI/docs/data/masks">Instance and semantic masks</a></li>
+<li><a href="/Granum-AI/docs/data/keypoints">Keypoints and pose</a></li>
+<li><a href="/Granum-AI/docs/improve/prelabel">Draft labels with a model</a></li>
+<li><a href="/Granum-AI/docs/improve/sam">Propose masks with SAM</a></li>
+<li><a href="/Granum-AI/docs/improve/weights">Control sample weights</a></li>
+<li><a href="/Granum-AI/docs/guides/isolate-remove">Isolate, remove and restore</a></li>
+<li><a href="/Granum-AI/docs/guides/dataset-versions">Create a dataset version</a></li>
+<li><a href="/Granum-AI/docs/guides/augmentation">Augmentation</a></li>
+<li><a href="/Granum-AI/docs/improve/export">Export a dataset version</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Train and measure</summary><ul>
+<li><a href="/Granum-AI/docs/guides/train">Train a model</a></li>
+<li><a href="/Granum-AI/docs/measure/tasks">Choose a training task</a></li>
+<li><a href="/Granum-AI/docs/guides/runs">Read a run</a></li>
+<li><a href="/Granum-AI/docs/guides/learning">Per-image learning</a></li>
+<li><a href="/Granum-AI/docs/guides/findings">Work the Findings queue</a></li>
+<li><a href="/Granum-AI/docs/guides/compare">Compare two runs</a></li>
+<li><a href="/Granum-AI/docs/measure/metrics">Record per sample metrics</a></li>
+<li><a href="/Granum-AI/docs/measure/recipes">Examples and complete workflows</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Connect your training code</summary><ul>
+<li><a href="/Granum-AI/docs/integrations/pytorch">Connect a PyTorch loop</a></li>
+<li><a href="/Granum-AI/docs/integrations/ultralytics">Connect YOLO training</a></li>
+<li><a href="/Granum-AI/docs/integrations/hugging-face">Connect Hugging Face</a></li>
+<li><a href="/Granum-AI/docs/integrations/lightning">Connect Lightning</a></li>
+<li><a href="/Granum-AI/docs/integrations/detectron2">Connect Detectron2</a></li>
+<li><a href="/Granum-AI/docs/integrations/supergradients">Connect SuperGradients</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Build with Python</summary><ul>
+<li><a href="/Granum-AI/docs/guides/python">Use Granum from Python</a></li>
+<li><a href="/Granum-AI/docs/python/tables">Create and revise tables</a></li>
+<li><a href="/Granum-AI/docs/python/schemas">Define column schemas</a></li>
+<li><a href="/Granum-AI/docs/python/transforms">Transform samples on read</a></li>
+<li><a href="/Granum-AI/docs/python/runs">Manage runs in Python</a></li>
+<li><a href="/Granum-AI/docs/python/custom-metrics">Write custom collectors</a></li>
+<li><a href="/Granum-AI/docs/python/storage">Storage paths and caches</a></li>
+<li><a href="/Granum-AI/docs/python/api">Python API reference</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Run your workspace</summary><ul>
+<li><a href="/Granum-AI/docs/operate/service">Run the Granum service</a></li>
+<li><a href="/Granum-AI/docs/operate/configuration">Configure a workspace</a></li>
+<li><a href="/Granum-AI/docs/operate/shared">Share a workspace with a team</a></li>
+<li><a href="/Granum-AI/docs/operate/cloud">Use cloud storage</a></li>
+<li><a href="/Granum-AI/docs/operate/remote">Remote and container environments</a></li>
+<li><a href="/Granum-AI/docs/guides/operations">Operate a pilot workspace</a></li>
+<li><a href="/Granum-AI/docs/operate/upgrades">Upgrade and migrate safely</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Not yet included</summary><ul>
+<li><a href="/Granum-AI/docs/planned/advanced-analysis">Advanced analysis extensions<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/compute">Managed compute and plugins<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/enterprise">Enterprise identity and delivery<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/spatial">Point clouds and 3D annotations<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/extensions">Custom data and storage extensions<span class="doc-status planned">Not yet included</span></a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Reference</summary><ul>
+<li><a href="/Granum-AI/docs/reference/screens">Map of the app</a></li>
+<li><a href="/Granum-AI/docs/reference/shortcuts">Keyboard shortcuts</a></li>
+<li><a href="/Granum-AI/docs/reference/preflight">Import checks</a></li>
+<li><a href="/Granum-AI/docs/reference/models">Models and task support</a></li>
+<li><a href="/Granum-AI/docs/reference/cli">Command line reference</a></li>
+<li><a href="/Granum-AI/docs/reference/rest">Service API reference</a></li>
+<li><a href="/Granum-AI/docs/reference/requirements">Environment and capacity requirements</a></li>
+<li><a href="/Granum-AI/docs/reference/files">Files and settings</a></li>
+<li><a href="/Granum-AI/docs/reference/limits">Scale and limits</a></li>
+<li><a href="/Granum-AI/docs/reference/releases">Builds and release information</a></li>
+<li><a href="/Granum-AI/docs/reference/glossary">Glossary</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Help</summary><ul>
+<li><a href="/Granum-AI/docs/help/troubleshooting">Troubleshooting</a></li>
+<li><a href="/Granum-AI/docs/help/faq">Frequently asked questions</a></li>
+<li><a href="/Granum-AI/docs/help/privacy">Your data and privacy</a></li>
+</ul></details>
+</nav>
+    </div>
+    <main class="doc-main" id="main">
+      <article class="doc-article">
+        <nav class="doc-crumb" aria-label="Breadcrumb"><a href="/Granum-AI/docs">Documentation</a><span aria-hidden="true">/</span><a href="/Granum-AI/docs#start">Start with Granum</a></nav>
+
+        <h1>Install Granum</h1>
+        <p class="doc-summary">Check build provenance, install the platform artifact, verify the running service, and understand optional training dependencies.</p>
+        <p>Granum is a desktop application and local service. Packaged artifacts bundle the core Python runtime,
+libraries and dashboard; training support is installed separately. Platform window, filesystem and GPU
+requirements still matter. Start with the <a href="/Granum-AI/docs/course/start">guided aerial course</a> for a complete
+first-use path with a real sample, screenshots and videos.</p>
+<h2 id="before-you-install">Before you install</h2>
+<p>Use the <a href="/Granum-AI/download">download page</a> or an artifact supplied by the authorized pilot maintainer. Confirm
+the platform, source revision, build manifest and SHA-256. Do not infer that an old file includes current
+features merely because its version is also 0.1.0. If no qualified download is offered, request the
+intended pilot artifact rather than substituting an unverified one.</p>
+<p>The course was recorded from a Linux source checkout. It does not certify a clean-machine Windows
+installer, AppImage, signing status or every training environment. Proprietary usage permission remains
+required even though current alpha licence enforcement is unrestricted.</p>
+<h2 id="windows">Windows</h2>
+<ol>
+<li>Obtain the 64-bit Windows installer and its matching manifest/checksum from the approved source.</li>
+<li>Verify the file, then follow its per-user installation flow. Launch <strong>Granum</strong> from the Start menu.</li>
+<li>Confirm the dashboard and service open and report the intended build and project root.</li>
+</ol>
+<p>Use the operating-system compatibility stated for that particular artifact. If Windows shows a
+security warning or an unexpected publisher, stop and verify with the maintainer. Do not bypass
+SmartScreen simply to follow a tutorial. A browser fallback and a native window are different
+presentation modes; qualify the one your pilot will use.</p>
+<h2 id="linux">Linux</h2>
+<p>Obtain and verify the x86-64 AppImage for your Linux distribution. Replace the example version in the
+commands below with the <strong>one exact verified file</strong>, rather than executing every matching download:</p>
+<pre><code class="language-bash">chmod +x Granum-0.1.0-x86_64.AppImage
+./Granum-0.1.0-x86_64.AppImage
+</code></pre>
+<p>The Linux installation flow can register an application-menu entry and a user service, and place the
+installed app under <code>~/.local/share/granum</code>. Inspect the resulting status before deleting your verified
+download; retain the previous artifact if you need an upgrade rollback.</p>
+<p>Use a supported 64-bit desktop distribution qualified for the artifact. If an AppImage reports a FUSE
+problem, check its platform instructions; an extract-and-run mode may be available. Do not install
+unrelated system packages or run the application as root merely to suppress the error.</p>
+<div class="admonition note">
+<p class="admonition-title">The window and the browser</p>
+</div>
+<p><code>granum open --browser</code> deliberately opens the dashboard in a browser. The default local address
+  is <code>http://127.0.0.1:8000</code>; a configured port may differ. A browser and the desktop window can use
+  different profiles, so an unsaved recovery draft in one is not necessarily available in the other.</p>
+<h2 id="training-support">Training support</h2>
+<p>Core import, browsing, review and versioning can operate on local files without training support.</p>
+<p>Training support can download several gigabytes of PyTorch/CUDA and model-family packages into the
+application's add-on environment. <strong>Train model</strong> offers <strong>Install training support</strong> when required.
+Model weights, package/version checks and configured third-party integrations may also use the network;
+dependency installation is not the only possible connection.</p>
+<p>CUDA training needs a compatible NVIDIA driver and runtime. CPU training can be slow; the course
+includes a no-GPU route using recorded evidence. Read the detected device and installation/training
+logs instead of assuming that an installed add-on means a model successfully ran.</p>
+<h2 id="where-your-work-is-kept">Where your work is kept</h2>
+<p>Confirmed saves write project records to disk. <strong>Unsaved edits are browser drafts</strong>, subject to storage
+acknowledgement, profile/origin and quota limits. Linked source images may live outside the project root.</p>
+<table>
+<thead>
+<tr>
+<th>What</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Projects: datasets, versions, reviews, comments, dataset versions, runs and their metrics</td>
+<td><code>~/granum</code></td>
+</tr>
+<tr>
+<td>Model weights, trained and downloaded</td>
+<td><code>~/granum-training</code></td>
+</tr>
+<tr>
+<td>Settings</td>
+<td><code>~/.config/granum/config.granum.yaml</code></td>
+</tr>
+<tr>
+<td>Service log</td>
+<td><code>~/.local/state/granum/service.log</code></td>
+</tr>
+<tr>
+<td>Desktop-window profile: preferences and recovery storage</td>
+<td><code>~/.local/share/granum/window</code></td>
+</tr>
+</tbody>
+</table>
+<p>These are common Linux defaults, not a universal location for all installs. Windows uses user-profile,
+AppData and LocalAppData folders; an ordinary browser manages its own profile. Confirm your actual roots
+with the CLI and <a href="/Granum-AI/docs/reference/files">Files and settings</a>.</p>
+<p>To keep projects elsewhere, configure the intended project root before creating work. For a portable
+backup, stop writers and use <a href="/Granum-AI/docs/course/backup">backup/restore</a>. Merely copying the project directory
+can omit externally referenced images and weights.</p>
+<h2 id="check-the-install">Check the install</h2>
+<pre><code class="language-bash">granum app status      # service, port, project root, version
+granum version
+granum build-info      # build identity and provenance; inspect the actual artifact
+</code></pre>
+<p>Where the Linux installer registered a systemd user unit, <code>systemctl --user status granum</code> reports it;
+<code>restart</code> and <code>stop</code> manage that service. Do not stop it during active writes or model jobs without
+understanding their outcome. On a foreground development service, inspect its terminal instead.</p>
+<h2 id="upgrade-and-uninstall">Upgrade and uninstall</h2>
+<p>Before upgrading, retain the previous artifact and rehearse a restore in a separate root. Verify the
+new build on your intended platform rather than replacing the only working copy without a rollback.</p>
+<p>Use the platform's installation/uninstallation flow: Windows <strong>Settings → Apps</strong>, or the Linux app's
+<code>app uninstall</code> command where supported. Project-data retention is not a backup guarantee. Inspect
+what the particular installer removes, and never delete project/media folders just to repair a launcher.</p>
+<p>Authorized developers can use the repository's installation and development instructions. Source builds
+and development environments are distinct from qualified customer artifacts.</p>
+<p>Next: <a href="/Granum-AI/docs/course/setup">prepare the real sample</a>.</p>
+        <div class="doc-steps"><a class="doc-step prev" href="/Granum-AI/docs/reference/features"><span>Previous</span>Feature availability</a><a class="doc-step next" href="/Granum-AI/docs/start/activate"><span>Next</span>Alpha access and licences</a></div>
+      </article>
+      <aside class="doc-toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#before-you-install">Before you install</a></li><li><a href="#windows">Windows</a></li><li><a href="#linux">Linux</a></li><li><a href="#training-support">Training support</a></li><li><a href="#where-your-work-is-kept">Where your work is kept</a></li><li><a href="#check-the-install">Check the install</a></li><li><a href="#upgrade-and-uninstall">Upgrade and uninstall</a></li></ul></aside>
+    </main>
+  </div>
+
+  <footer class="doc-footer">
+    <div class="wrap">
+    <p>© Granum. Local-first data workflows.</p>
+      <p><a href="/Granum-AI/">Product</a><a href="/Granum-AI/download">Download</a><a href="/Granum-AI/privacy">Privacy</a><a href="/Granum-AI/docs/help/troubleshooting">Support</a></p>
+    </div>
+  </footer>
+
+  <div class="doc-search" data-search-panel hidden>
+    <div class="doc-search-box" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <input type="search" aria-label="Search documentation" aria-controls="doc-search-results" placeholder="Search the documentation" autocomplete="off" spellcheck="false" data-search-input>
+    <ul id="doc-search-results" aria-label="Search results" aria-live="polite" data-search-results></ul>
+      <p class="doc-search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+    </div>
+  </div>
+
+  <script src="/Granum-AI/docs/docs.js" defer></script>
+</body>
+</html>

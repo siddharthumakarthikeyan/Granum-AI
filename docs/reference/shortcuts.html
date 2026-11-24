@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keyboard shortcuts · Granum documentation</title>
+  <meta name="description" content="Every key, by screen.">
+  <meta name="theme-color" content="#ffffff">
+  <meta property="og:title" content="Keyboard shortcuts · Granum documentation">
+  <meta property="og:description" content="Every key, by screen.">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="/Granum-AI/assets/og.jpg">
+  <link rel="canonical" href="https://granum.app/docs/reference/shortcuts">
+  <link rel="icon" href="/Granum-AI/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/Granum-AI/styles.css">
+  <link rel="stylesheet" href="/Granum-AI/docs/docs.css">
+  <script>document.documentElement.classList.remove("no-js");</script>
+</head>
+<body class="doc-body">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site-header doc-header">
+    <div class="wrap">
+      <a class="brand" href="/Granum-AI/" aria-label="Granum home"><img src="/Granum-AI/assets/lockup-ink.svg" alt="Granum" width="128" height="32"></a>
+      <span class="doc-badge"><a href="/Granum-AI/docs">Docs</a></span>
+      <nav class="nav" id="nav" aria-label="Main">
+        <a href="/Granum-AI/#tour">Product</a>
+        <a href="/Granum-AI/#plans">Pilots</a>
+        <a href="/Granum-AI/docs/help/faq">FAQ</a>
+      </nav>
+      <div class="header-actions">
+        <button class="doc-search-button" type="button" data-search aria-label="Search documentation">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3 3"/></svg>
+          <span>Search</span><kbd>/</kbd>
+        </button>
+        <a class="btn primary small" href="/Granum-AI/download">Download</a>
+        <button class="menu-button" type="button" aria-controls="doc-sidebar" aria-expanded="false" aria-label="Menu" data-sidebar-toggle>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="doc-shell">
+    <div class="doc-sidebar" id="doc-sidebar">
+      <nav class="doc-nav" aria-label="Documentation">
+<a class="doc-nav-home" href="/Granum-AI/docs">Start here</a>
+<details class="doc-nav-group"><summary class="doc-nav-title">Start with Granum</summary><ul>
+<li><a href="/Granum-AI/docs/reference/features">Feature availability</a></li>
+<li><a href="/Granum-AI/docs/start/install">Install Granum</a></li>
+<li><a href="/Granum-AI/docs/start/activate">Alpha access and licences</a></li>
+<li><a href="/Granum-AI/docs/start/first-project">Your first project</a></li>
+<li><a href="/Granum-AI/docs/start/the-loop">Run the loop once</a></li>
+<li><a href="/Granum-AI/docs/start/source">Run from source</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Guided aerial-data course</summary><ul>
+<li><a href="/Granum-AI/docs/course/start">Start the guided course</a></li>
+<li><a href="/Granum-AI/docs/course/setup">1. Prepare the workspace</a></li>
+<li><a href="/Granum-AI/docs/course/data">2. Understand the sample</a></li>
+<li><a href="/Granum-AI/docs/course/import">3. Import with preflight</a></li>
+<li><a href="/Granum-AI/docs/course/explore">4. Explore before changing labels</a></li>
+<li><a href="/Granum-AI/docs/course/baseline">5. Freeze an exploratory baseline</a></li>
+<li><a href="/Granum-AI/docs/course/review">6. Review, edit and recover</a></li>
+<li><a href="/Granum-AI/docs/course/train">7. Train the first model</a></li>
+<li><a href="/Granum-AI/docs/course/results">8. Read the model evidence</a></li>
+<li><a href="/Granum-AI/docs/course/compare">9. Make a controlled comparison</a></li>
+<li><a href="/Granum-AI/docs/course/handoff">10. Approve and export an excerpt</a></li>
+<li><a href="/Granum-AI/docs/course/backup">11. Back up, restore and share safely</a></li>
+<li><a href="/Granum-AI/docs/course/next">12. Move to your own project</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Concepts</summary><ul>
+<li><a href="/Granum-AI/docs/concepts/model">How Granum is organised</a></li>
+<li><a href="/Granum-AI/docs/concepts/projects">Projects and project types</a></li>
+<li><a href="/Granum-AI/docs/concepts/versions">Versions and lineage</a></li>
+<li><a href="/Granum-AI/docs/concepts/dataset-versions">Dataset versions</a></li>
+<li><a href="/Granum-AI/docs/concepts/verification">Verification and decisions</a></li>
+<li><a href="/Granum-AI/docs/concepts/identity">Image identity</a></li>
+<li><a href="/Granum-AI/docs/concepts/runs">Runs and metrics</a></li>
+<li><a href="/Granum-AI/docs/concepts/evidence">What the evidence is worth</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Bring data in</summary><ul>
+<li><a href="/Granum-AI/docs/guides/import">Import data</a></li>
+<li><a href="/Granum-AI/docs/guides/pull-from-projects">Build from existing projects</a></li>
+<li><a href="/Granum-AI/docs/guides/projects">Manage projects</a></li>
+<li><a href="/Granum-AI/docs/data/formats">Choose an import format</a></li>
+<li><a href="/Granum-AI/docs/data/tabular">Numbers labels and text</a></li>
+<li><a href="/Granum-AI/docs/data/images">Images and thumbnails</a></li>
+<li><a href="/Granum-AI/docs/data/video">Video frames and sequences<span class="doc-status planned">Not yet included</span></a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Explore and diagnose</summary><ul>
+<li><a href="/Granum-AI/docs/guides/browse">Browse images</a></li>
+<li><a href="/Granum-AI/docs/explore/workspace">Inspect tables and runs</a></li>
+<li><a href="/Granum-AI/docs/explore/charts">Build linked charts</a></li>
+<li><a href="/Granum-AI/docs/explore/calculations">Calculate derived columns</a></li>
+<li><a href="/Granum-AI/docs/explore/workflows">Save an analysis workflow</a></li>
+<li><a href="/Granum-AI/docs/explore/embeddings">Explore embedding space</a></li>
+<li><a href="/Granum-AI/docs/explore/trajectories">Follow samples across epochs</a></li>
+<li><a href="/Granum-AI/docs/explore/duplicates">Find duplicates leakage and outliers</a></li>
+<li><a href="/Granum-AI/docs/explore/health">Check dataset health</a></li>
+<li><a href="/Granum-AI/docs/explore/evaluation">Inspect model errors</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Review and improve</summary><ul>
+<li><a href="/Granum-AI/docs/guides/review">Review and verify</a></li>
+<li><a href="/Granum-AI/docs/guides/edit">Edit annotations</a></li>
+<li><a href="/Granum-AI/docs/data/boxes">Bounding boxes and rotated boxes</a></li>
+<li><a href="/Granum-AI/docs/data/masks">Instance and semantic masks</a></li>
+<li><a href="/Granum-AI/docs/data/keypoints">Keypoints and pose</a></li>
+<li><a href="/Granum-AI/docs/improve/prelabel">Draft labels with a model</a></li>
+<li><a href="/Granum-AI/docs/improve/sam">Propose masks with SAM</a></li>
+<li><a href="/Granum-AI/docs/improve/weights">Control sample weights</a></li>
+<li><a href="/Granum-AI/docs/guides/isolate-remove">Isolate, remove and restore</a></li>
+<li><a href="/Granum-AI/docs/guides/dataset-versions">Create a dataset version</a></li>
+<li><a href="/Granum-AI/docs/guides/augmentation">Augmentation</a></li>
+<li><a href="/Granum-AI/docs/improve/export">Export a dataset version</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Train and measure</summary><ul>
+<li><a href="/Granum-AI/docs/guides/train">Train a model</a></li>
+<li><a href="/Granum-AI/docs/measure/tasks">Choose a training task</a></li>
+<li><a href="/Granum-AI/docs/guides/runs">Read a run</a></li>
+<li><a href="/Granum-AI/docs/guides/learning">Per-image learning</a></li>
+<li><a href="/Granum-AI/docs/guides/findings">Work the Findings queue</a></li>
+<li><a href="/Granum-AI/docs/guides/compare">Compare two runs</a></li>
+<li><a href="/Granum-AI/docs/measure/metrics">Record per sample metrics</a></li>
+<li><a href="/Granum-AI/docs/measure/recipes">Examples and complete workflows</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Connect your training code</summary><ul>
+<li><a href="/Granum-AI/docs/integrations/pytorch">Connect a PyTorch loop</a></li>
+<li><a href="/Granum-AI/docs/integrations/ultralytics">Connect YOLO training</a></li>
+<li><a href="/Granum-AI/docs/integrations/hugging-face">Connect Hugging Face</a></li>
+<li><a href="/Granum-AI/docs/integrations/lightning">Connect Lightning</a></li>
+<li><a href="/Granum-AI/docs/integrations/detectron2">Connect Detectron2</a></li>
+<li><a href="/Granum-AI/docs/integrations/supergradients">Connect SuperGradients</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Build with Python</summary><ul>
+<li><a href="/Granum-AI/docs/guides/python">Use Granum from Python</a></li>
+<li><a href="/Granum-AI/docs/python/tables">Create and revise tables</a></li>
+<li><a href="/Granum-AI/docs/python/schemas">Define column schemas</a></li>
+<li><a href="/Granum-AI/docs/python/transforms">Transform samples on read</a></li>
+<li><a href="/Granum-AI/docs/python/runs">Manage runs in Python</a></li>
+<li><a href="/Granum-AI/docs/python/custom-metrics">Write custom collectors</a></li>
+<li><a href="/Granum-AI/docs/python/storage">Storage paths and caches</a></li>
+<li><a href="/Granum-AI/docs/python/api">Python API reference</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Run your workspace</summary><ul>
+<li><a href="/Granum-AI/docs/operate/service">Run the Granum service</a></li>
+<li><a href="/Granum-AI/docs/operate/configuration">Configure a workspace</a></li>
+<li><a href="/Granum-AI/docs/operate/shared">Share a workspace with a team</a></li>
+<li><a href="/Granum-AI/docs/operate/cloud">Use cloud storage</a></li>
+<li><a href="/Granum-AI/docs/operate/remote">Remote and container environments</a></li>
+<li><a href="/Granum-AI/docs/guides/operations">Operate a pilot workspace</a></li>
+<li><a href="/Granum-AI/docs/operate/upgrades">Upgrade and migrate safely</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Not yet included</summary><ul>
+<li><a href="/Granum-AI/docs/planned/advanced-analysis">Advanced analysis extensions<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/compute">Managed compute and plugins<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/enterprise">Enterprise identity and delivery<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/spatial">Point clouds and 3D annotations<span class="doc-status planned">Not yet included</span></a></li>
+<li><a href="/Granum-AI/docs/planned/extensions">Custom data and storage extensions<span class="doc-status planned">Not yet included</span></a></li>
+</ul></details>
+<details class="doc-nav-group" open><summary class="doc-nav-title">Reference</summary><ul>
+<li><a href="/Granum-AI/docs/reference/screens">Map of the app</a></li>
+<li><a href="/Granum-AI/docs/reference/shortcuts" class="on" aria-current="page">Keyboard shortcuts</a></li>
+<li><a href="/Granum-AI/docs/reference/preflight">Import checks</a></li>
+<li><a href="/Granum-AI/docs/reference/models">Models and task support</a></li>
+<li><a href="/Granum-AI/docs/reference/cli">Command line reference</a></li>
+<li><a href="/Granum-AI/docs/reference/rest">Service API reference</a></li>
+<li><a href="/Granum-AI/docs/reference/requirements">Environment and capacity requirements</a></li>
+<li><a href="/Granum-AI/docs/reference/files">Files and settings</a></li>
+<li><a href="/Granum-AI/docs/reference/limits">Scale and limits</a></li>
+<li><a href="/Granum-AI/docs/reference/releases">Builds and release information</a></li>
+<li><a href="/Granum-AI/docs/reference/glossary">Glossary</a></li>
+</ul></details>
+<details class="doc-nav-group"><summary class="doc-nav-title">Help</summary><ul>
+<li><a href="/Granum-AI/docs/help/troubleshooting">Troubleshooting</a></li>
+<li><a href="/Granum-AI/docs/help/faq">Frequently asked questions</a></li>
+<li><a href="/Granum-AI/docs/help/privacy">Your data and privacy</a></li>
+</ul></details>
+</nav>
+    </div>
+    <main class="doc-main" id="main">
+      <article class="doc-article">
+        <nav class="doc-crumb" aria-label="Breadcrumb"><a href="/Granum-AI/docs">Documentation</a><span aria-hidden="true">/</span><a href="/Granum-AI/docs#reference">Reference</a></nav>
+
+        <h1>Keyboard shortcuts</h1>
+        <p class="doc-summary">Every key, by screen.</p>
+        <h2 id="review-inspector">Review inspector</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>←</kbd> <kbd>→</kbd></td>
+<td>Previous / next image, saving edits first</td>
+</tr>
+<tr>
+<td><kbd>A</kbd></td>
+<td>Verify and go to the next image</td>
+</tr>
+<tr>
+<td><kbd>R</kbd></td>
+<td>Rework (write the reason first)</td>
+</tr>
+<tr>
+<td><kbd>U</kbd></td>
+<td>Back to unverified</td>
+</tr>
+<tr>
+<td><kbd>I</kbd></td>
+<td>Isolate</td>
+</tr>
+<tr>
+<td><kbd>B</kbd></td>
+<td>Show or hide boxes</td>
+</tr>
+<tr>
+<td><kbd>Delete</kbd> <kbd>Backspace</kbd></td>
+<td>Delete the selected box</td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
+<td>Save box edits</td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>Enter</kbd></td>
+<td>Post the comment</td>
+</tr>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Deselect the box, then close</td>
+</tr>
+</tbody>
+</table>
+<h2 id="full-screen-viewer-browse">Full-screen viewer (browse)</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>←</kbd> <kbd>→</kbd></td>
+<td>Previous / next image</td>
+</tr>
+<tr>
+<td><kbd>C</kbd></td>
+<td>Add a comment (sets the image back to unverified)</td>
+</tr>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Close</td>
+</tr>
+</tbody>
+</table>
+<h2 id="editor">Editor</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>V</kbd></td>
+<td>Select tool</td>
+</tr>
+<tr>
+<td><kbd>B</kbd></td>
+<td>Box tool</td>
+</tr>
+<tr>
+<td><kbd>O</kbd></td>
+<td>Oriented-box tool, when supported by the task</td>
+</tr>
+<tr>
+<td><kbd>P</kbd></td>
+<td>Polygon (mask) tool; <kbd>Enter</kbd> closes the polygon</td>
+</tr>
+<tr>
+<td><kbd>M</kbd></td>
+<td>Paint mask pixels</td>
+</tr>
+<tr>
+<td><kbd>E</kbd></td>
+<td>Erase mask pixels</td>
+</tr>
+<tr>
+<td><kbd>K</kbd></td>
+<td>Keypoint tool</td>
+</tr>
+<tr>
+<td><kbd>0</kbd></td>
+<td>Fit the image</td>
+</tr>
+<tr>
+<td>Wheel</td>
+<td>Zoom; drag empty space to pan</td>
+</tr>
+<tr>
+<td><kbd>Delete</kbd> <kbd>Backspace</kbd></td>
+<td>Delete the picked vertex or keypoint, otherwise the object</td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></td>
+<td>Undo / redo (<kbd>Ctrl</kbd>+<kbd>Y</kbd> also redoes)</td>
+</tr>
+<tr>
+<td><kbd>Ctrl</kbd>+<kbd>S</kbd></td>
+<td>Save as a new version</td>
+</tr>
+<tr>
+<td><kbd>←</kbd> <kbd>→</kbd></td>
+<td>Previous / next image (saves first)</td>
+</tr>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Cancel the drawing, then deselect, then close</td>
+</tr>
+</tbody>
+</table>
+<h2 id="findings-reviewer">Findings reviewer</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>←</kbd> <kbd>→</kbd></td>
+<td>Previous / next image</td>
+</tr>
+<tr>
+<td><kbd>↑</kbd> <kbd>↓</kbd></td>
+<td>Move between findings on this image</td>
+</tr>
+<tr>
+<td><kbd>Z</kbd></td>
+<td>Close-up or whole image</td>
+</tr>
+<tr>
+<td><kbd>C</kbd></td>
+<td>Label is right</td>
+</tr>
+<tr>
+<td><kbd>F</kbd></td>
+<td>Fix — opens the editor</td>
+</tr>
+<tr>
+<td><kbd>A</kbd></td>
+<td>Ambiguous</td>
+</tr>
+<tr>
+<td><kbd>L</kbd></td>
+<td>Later</td>
+</tr>
+<tr>
+<td><kbd>X</kbd></td>
+<td>Exclude image</td>
+</tr>
+<tr>
+<td><kbd>U</kbd></td>
+<td>Undo the decision</td>
+</tr>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Close</td>
+</tr>
+</tbody>
+</table>
+<h2 id="sample-viewer-samples">Sample viewer (Samples)</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>←</kbd> <kbd>→</kbd></td>
+<td>Previous / next image</td>
+</tr>
+<tr>
+<td><kbd>[</kbd> <kbd>]</kbd></td>
+<td>Previous / next round</td>
+</tr>
+<tr>
+<td><kbd>Space</kbd></td>
+<td>Play the rounds</td>
+</tr>
+<tr>
+<td><kbd>L</kbd> / <kbd>G</kbd></td>
+<td>Labels / the model's boxes</td>
+</tr>
+<tr>
+<td><kbd>M</kbd></td>
+<td>Only the mistakes</td>
+</tr>
+<tr>
+<td><kbd>K</kbd> / <kbd>R</kbd></td>
+<td>Keep / remove</td>
+</tr>
+<tr>
+<td><kbd>U</kbd></td>
+<td>Undo</td>
+</tr>
+<tr>
+<td><kbd>F</kbd>, <kbd>+</kbd> <kbd>−</kbd></td>
+<td>Fit, zoom in, zoom out</td>
+</tr>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Close</td>
+</tr>
+</tbody>
+</table>
+<h2 id="everywhere">Everywhere</h2>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><kbd>Esc</kbd></td>
+<td>Close the dialog or the full-screen view</td>
+</tr>
+<tr>
+<td><kbd>Enter</kbd></td>
+<td>Confirm the dialog</td>
+</tr>
+<tr>
+<td>Click and <kbd>Shift</kbd>-click</td>
+<td>Select one, then a range, in review</td>
+</tr>
+</tbody>
+</table>
+<p>On this documentation site, <kbd>/</kbd> or <kbd>Ctrl</kbd>+<kbd>K</kbd> opens search.</p>
+        <div class="doc-steps"><a class="doc-step prev" href="/Granum-AI/docs/reference/screens"><span>Previous</span>Map of the app</a><a class="doc-step next" href="/Granum-AI/docs/reference/preflight"><span>Next</span>Import checks</a></div>
+      </article>
+      <aside class="doc-toc" aria-label="On this page"><p>On this page</p><ul><li><a href="#review-inspector">Review inspector</a></li><li><a href="#full-screen-viewer-browse">Full-screen viewer (browse)</a></li><li><a href="#editor">Editor</a></li><li><a href="#findings-reviewer">Findings reviewer</a></li><li><a href="#sample-viewer-samples">Sample viewer (Samples)</a></li><li><a href="#everywhere">Everywhere</a></li></ul></aside>
+    </main>
+  </div>
+
+  <footer class="doc-footer">
+    <div class="wrap">
+    <p>© Granum. Local-first data workflows.</p>
+      <p><a href="/Granum-AI/">Product</a><a href="/Granum-AI/download">Download</a><a href="/Granum-AI/privacy">Privacy</a><a href="/Granum-AI/docs/help/troubleshooting">Support</a></p>
+    </div>
+  </footer>
+
+  <div class="doc-search" data-search-panel hidden>
+    <div class="doc-search-box" role="dialog" aria-modal="true" aria-label="Search documentation">
+    <input type="search" aria-label="Search documentation" aria-controls="doc-search-results" placeholder="Search the documentation" autocomplete="off" spellcheck="false" data-search-input>
+    <ul id="doc-search-results" aria-label="Search results" aria-live="polite" data-search-results></ul>
+      <p class="doc-search-hint"><kbd>↑</kbd><kbd>↓</kbd> to move · <kbd>Enter</kbd> to open · <kbd>Esc</kbd> to close</p>
+    </div>
+  </div>
+
+  <script src="/Granum-AI/docs/docs.js" defer></script>
+</body>
+</html>
