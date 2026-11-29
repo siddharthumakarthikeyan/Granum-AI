@@ -40,6 +40,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from granum import __version__
+from granum.core.access import ProjectAccessError, ProjectPolicy, project_policy
 from granum.core.config import Config, get_config
 from granum.core.index import Index, get_index
 from granum.core.layout import ProjectLayout
@@ -51,14 +52,14 @@ from granum.core.schemas import CategoricalLabelSchema, Geometry2DSchema, ImageS
 from granum.core.storage import workspace_lock
 from granum.core.url import Url, real_local_path
 from granum.errors import GranumError
-from granum.importing.example import is_example_project
+from granum.importing.example import examples_dir, is_example_project
 from granum.licensing import LEASE_DAYS, LicenceError, Licensing, get_licensing
 from granum.metrics.findings import RULES as RULES_FOR_HEALTH
 from granum.processes import console_python, no_window
 from granum.service import thumbnails as thumbs
 from granum.service.auth import AttributedRequest, SharedAccess, is_loopback, principal
 from granum.service.cache import ByteCache
-from granum.service.jobs import JobRegistry
+from granum.service.jobs import JobCapacityError, JobRegistry, ServiceStopping
 from granum.service.limits import WorkflowLimits
 
 MAX_PAGE = 10_000
@@ -427,11 +428,16 @@ def create_app(
         raise ValueError("Shared access requires a local project filesystem; distributed cloud writers are unsupported.")
     licensing = licensing or get_licensing()
     index = index or get_index(config=config)
+    if access:
+        from granum.service.scoped_index import ScopedIndex
+
+        index = ScopedIndex(index)
     cache = cache or ByteCache()
     limits = limits or WorkflowLimits()
     from granum.core import appdirs
 
-    jobs = JobRegistry(appdirs.state_dir() / "jobs" / hashlib.sha256(str(config.project_root).encode()).hexdigest())
+    jobs = JobRegistry(appdirs.state_dir() / "jobs" / hashlib.sha256(str(config.project_root).encode()).hexdigest(),
+                       max_active=config.get("service.max-active-jobs"))
     #: Images listed by each finished preflight, so its examples can be previewed.
     preflight_media: dict[str, frozenset[str]] = {}
     hosts = {h.lower() for h in (allowed_hosts or []) } | set(LOOPBACK_HOSTS)
@@ -496,6 +502,7 @@ def create_app(
             if status["mode"] != "full":
                 return JSONResponse({"detail": f"Granum is read-only. {status['reason']}", "licence": status}, 402)
         token = principal.set(actor)
+        scope_token = project_policy.set(ProjectPolicy(config.project_root, actor.projects) if actor and actor.projects is not None else None)
         try:
             if actor and request.method not in ("GET", "HEAD", "OPTIONS"):
                 import uuid
@@ -529,13 +536,23 @@ def create_app(
             response.headers["Referrer-Policy"] = "same-origin"
             return response
         finally:
+            project_policy.reset(scope_token)
             principal.reset(token)
+
+    @app.exception_handler(ProjectAccessError)
+    async def project_access_error(_request: Request, exc: ProjectAccessError) -> Response:
+        return JSONResponse({"detail": str(exc)}, status_code=403)
+
+    @app.exception_handler(JobCapacityError)
+    async def job_capacity_error(_request: Request, exc: JobCapacityError) -> Response:
+        return JSONResponse({"detail": str(exc)}, status_code=429, headers={"Retry-After": "5"})
 
     @app.get("/api/access")
     def access_status() -> dict[str, Any]:
         actor = principal.get()
         return {"mode": "shared" if actor else "local", "name": actor.name if actor else None,
-                "role": actor.role if actor else "owner", "scope": "entire workspace",
+                "role": actor.role if actor else "owner", "scope": "assigned projects" if actor and actor.projects is not None else "entire workspace",
+                "projects": sorted(actor.projects) if actor and actor.projects is not None else None,
             "audit_available": not app.state.audit_degraded,
                 "attribution": "authenticated" if actor else "self-reported"}
 
@@ -618,13 +635,24 @@ def create_app(
 
     def _check_within_roots(url: Url) -> Url:
         """Refuse any URL outside the configured scan roots."""
+        from granum.core.access import check_object
+
+        check_object(url)
         if not _within(url, _roots()):
             raise _error(403, f"{url} is outside the configured scan roots")
         return url
 
     def _pulls_dir() -> Url:
         """Where COCO files pulled from existing projects are written, for preflight to read."""
-        return config.project_root / ".pulls"
+        root = config.project_root / ".pulls"
+        actor = principal.get()
+        return root / hashlib.sha256(actor.name.encode()).hexdigest() if actor and actor.projects is not None else root
+
+    def _import_roots() -> list[Url]:
+        actor = principal.get()
+        if actor is None or actor.projects is None:
+            return import_roots
+        return [Url(path) for path in actor.data_roots if _within(Url(path), import_roots)]
 
     def _check_import_path(text: str) -> Url:
         from granum.importing.example import examples_dir
@@ -632,8 +660,9 @@ def create_app(
         url = Url(os.path.expanduser(text))
         if _within(url, [_pulls_dir(), examples_dir(config.project_root)]):
             return url
-        if not import_roots or not _within(url, import_roots):
-            raise _error(403, f"{text} is outside the folders this service may import from ({', '.join(str(r) for r in import_roots) or 'none configured'})")
+        allowed = _import_roots()
+        if not allowed or not _within(url, allowed):
+            raise _error(403, "This path is outside the import folders assigned to this account.")
         return url
 
     def _table_at(url_text: str) -> Table:
@@ -649,7 +678,12 @@ def create_app(
     def _run_at(url_text: str) -> Run:
         url = _check_within_roots(Url(url_text))
         try:
-            return Run.from_url(url)
+            run = Run.from_url(url)
+            # Cached reports must not expose a linked project after a different
+            # account (or an administrator) warmed the shared report cache.
+            if project_policy.get() is not None:
+                run.metrics_tables()
+            return run
         except GranumError as exc:
             raise _error(404, str(exc)) from exc
 
@@ -819,11 +853,15 @@ def create_app(
 
     # -- meta ---------------------------------------------------------------
 
+    @app.exception_handler(ServiceStopping)
+    async def stopping_error(_request: Request, exc: ServiceStopping) -> Response:
+        return JSONResponse(status_code=503, content={"detail": str(exc)})
+
     @app.post("/api/service/quit")
     def service_quit() -> dict[str, Any]:
         """Stop the service when nothing is running in it; the app's window calls this on close
         where no service manager would otherwise ever stop it (Windows)."""
-        busy = [job.kind for job in jobs.all() if job.status == "running"]
+        busy = jobs.begin_shutdown()
         if busy:
             return {"stopping": False, "busy": busy}
 
@@ -834,8 +872,6 @@ def create_app(
         def stop() -> None:
             time.sleep(0.3)  # let this response reach the caller
             signal.raise_signal(signal.SIGINT)  # uvicorn's own graceful shutdown
-            time.sleep(15)
-            os._exit(0)
 
         threading.Thread(target=stop, daemon=True).start()
         return {"stopping": True, "busy": []}
@@ -848,11 +884,12 @@ def create_app(
             "status": "ok",
             "version": __version__,
             "roots": [str(r) for r in _roots()],
-            "data_roots": [str(r) for r in import_roots],
+            "data_roots": [str(r) for r in _import_roots()],
             "objects": len(index.entries()),
             "scans": index.stats.scans,
             "dashboard_bundled": _dashboard_dir() is not None,
             "workflow_limits": limits.to_dict(),
+            "job_limits": {"active": jobs.max_active, "model_tasks": 1},
             "build": build_info(),
         }
 
@@ -867,7 +904,7 @@ def create_app(
                 "failures": index.stats.failures,
                 "last_duration_seconds": round(index.stats.last_duration, 4),
             },
-            "cache": cache.stats(),
+            "cache": cache.stats() if project_policy.get() is None else {},
         }
 
     @app.post("/api/reindex")
@@ -2884,6 +2921,7 @@ def create_app(
     box_tables: dict[str, Table] = {}
 
     def _box_table(url: str) -> Table:
+        _check_within_roots(Url(url))
         if url not in box_tables:
             if len(box_tables) > 4:
                 box_tables.pop(next(iter(box_tables)))
@@ -3199,7 +3237,7 @@ def create_app(
                                 trainers.SEGMENT_MODULE: ("segmentation", finish_segment)}.get(record.module, ("training", _finish_training))
                 job = jobs.start(kind, lambda job, record=record, kind=kind, finish=finish: trainers.follow(
                     job, record, None, finish,
-                    fallback_step=_rfdetr_steps(record) if kind == "training" else None))
+                    fallback_step=_rfdetr_steps(record) if kind == "training" else None), adopt=True)
                 job.payload = record.project
                 job.started = record.started  # elapsed time counts from when training began
             else:
@@ -3207,7 +3245,7 @@ def create_app(
                     # These workers write a proposal/dataset, not a Run. Finalize their
                     # actual output after a restart, including temporary-mask cleanup.
                     kind, finish = ("segmentation", finish_segment) if record.module == trainers.SEGMENT_MODULE else ("prelabel", _finish_prelabel)
-                    job = jobs.start(kind, lambda job, record=record, finish=finish: trainers.follow(job, record, None, finish))
+                    job = jobs.start(kind, lambda job, record=record, finish=finish: trainers.follow(job, record, None, finish), adopt=True)
                     job.payload = record.project
                     job.started = record.started
                 else:
@@ -3237,7 +3275,7 @@ def create_app(
             "shipped": sorted(_shipped_urls(project)),
             "installable": not environment["available"],
             "install_size": TRAINING_DOWNLOAD,
-            "install_job": _running_addon_install().to_dict() if _running_addon_install() is not None else None,
+            "install_job": _running_addon_install().to_dict() if _running_addon_install() is not None and jobs.visible(_running_addon_install()) else None,
         }
 
     @app.post("/api/training")
@@ -4104,7 +4142,7 @@ def create_app(
                 "path": None,
                 "parent": None,
                 "entries": [
-                    {"name": str(r), "path": str(r), "type": "dir"} for r in import_roots if r.exists()
+                    {"name": str(r), "path": str(r), "type": "dir"} for r in _import_roots() if r.exists()
                 ],
             }
         folder = _check_import_path(path)
@@ -4115,6 +4153,8 @@ def create_app(
         for child in sorted(folder.ls(), key=lambda u: u.name.lower()):
             if child.name.startswith("."):
                 continue
+            if not _within(child, [folder]):
+                continue  # Do not advertise symlinks escaping an assigned import folder.
             if child.is_dir():
                 entries.append({"name": child.name, "path": str(child), "type": "dir"})
             elif child.suffix.lower() == ".json":
@@ -4124,7 +4164,7 @@ def create_app(
         parent = folder.parent
         return {
             "path": str(folder),
-            "parent": str(parent) if _within(parent, import_roots) and str(parent) != str(folder) else None,
+            "parent": str(parent) if _within(parent, _import_roots()) and str(parent) != str(folder) else None,
             "entries": entries,
             "images": images,
             "detected": _detect_dataset(folder),
@@ -4138,7 +4178,7 @@ def create_app(
         """
         found = _detect_sources(folder)
         parent = folder.parent
-        if len(found) <= 1 and str(parent) != str(folder) and _within(parent, import_roots):
+        if len(found) <= 1 and str(parent) != str(folder) and _within(parent, _import_roots()):
             siblings = _detect_sources(parent)
             files = {s["annotations"] for s in siblings}
             if len(siblings) > len(found) and all(s["annotations"] in files for s in found):
@@ -4166,6 +4206,8 @@ def create_app(
                     "format": kind}
 
         for child in children:
+            if not _within(Url(str(child)), [folder]):
+                continue
             name = child.name.lower()
             if child.is_file() and name == "semantic.json":
                 found.append(source("semantic", child, root.name or "train"))
@@ -4186,11 +4228,17 @@ def create_app(
 
         # A folder of VOC XML or KITTI text, either here or one level down per split.
         def look(place: Path, split: str) -> None:
+            if not _within(Url(str(place)), [folder]):
+                return
             annotations = place / "Annotations" if (place / "Annotations").is_dir() else place
+            if not _within(Url(str(annotations)), [folder]):
+                return
             if any(annotations.glob("*.xml")):
                 found.append(source("voc", annotations, split, place))
                 return
             labels = next((place / n for n in ("label_2", "labels", "label") if (place / n).is_dir()), None)
+            if labels and not _within(Url(str(labels)), [folder]):
+                return
             if labels and any(labels.glob("*.txt")):
                 found.append(source("kitti", labels, split, place))
 
@@ -4201,7 +4249,7 @@ def create_app(
                     look(child, child.name)
         if not found:
             # Folders of images, one per class: a classification set.
-            classes = [c for c in children if c.is_dir()
+            classes = [c for c in children if _within(Url(str(c)), [folder]) and c.is_dir()
                        and any(p.suffix.lower() in IMAGE_SUFFIXES_FOR_IMPORT for p in c.iterdir() if p.is_file())]
             if len(classes) >= 2:
                 found.append(source("folders", root, "train"))
@@ -4216,9 +4264,11 @@ def create_app(
         except OSError:
             return found
         for child in children:
+            if not _within(child, [folder]):
+                continue
             if child.is_dir():
                 try:
-                    candidates.extend(c for c in child.ls() if c.suffix.lower() == ".json")
+                    candidates.extend(c for c in child.ls() if c.suffix.lower() == ".json" and _within(c, [folder]))
                 except OSError:
                     continue
             elif child.suffix.lower() == ".json":
@@ -4275,6 +4325,7 @@ def create_app(
 
     @app.post("/api/import/preflight")
     def import_preflight(request: PreflightRequest = Body(...)) -> dict[str, Any]:
+        from granum.formats._common import image_reference
         from granum.importing import MEDIA_MODES, Source, run_preflight
 
         if request.media not in MEDIA_MODES:
@@ -4286,6 +4337,8 @@ def create_app(
             annotations = _check_import_path(item.annotations)
             images = _check_import_path(item.images) if item.images else None
             if item.format and item.format != "coco":
+                if project_policy.get() is not None:
+                    raise _error(403, "Project-scoped accounts can import COCO sources. Ask a workspace administrator to convert or import this format.")
                 annotations = Url(str(_convert_to_coco(item, Path(str(annotations)),
                                                        Path(str(images)) if images else None)))
             sources.append(Source(split=item.split.strip(), annotations=str(annotations), images=str(images) if images else None))
@@ -4293,9 +4346,15 @@ def create_app(
             raise _error(400, "every file needs a distinct split name")
 
         def work(job: Any) -> Any:
-            report = run_preflight(sources, media=request.media, progress=job.progress, cancel=job.cancel)
+            def allowed_media(url: Url) -> None:
+                if (project_policy.get() is not None
+                        and not _within(url, [*_import_roots(), examples_dir(config.project_root)])
+                        and not _is_referenced(url)):
+                    raise ProjectAccessError("An image in this import is outside the account's assigned data and projects.")
+
+            report = run_preflight(sources, media=request.media, progress=job.progress, cancel=job.cancel, validate_media=allowed_media)
             preflight_media[job.id] = frozenset(
-                (data.source.image_folder / str(image["file_name"])).resolved
+                image_reference(data.source.image_folder, image["file_name"]).resolved
                 for data in report.parsed.values()
                 for image in data.images
             )
@@ -4308,7 +4367,7 @@ def create_app(
     def import_commit(request: ImportRequest = Body(...)) -> dict[str, Any]:
         from granum.importing import PreflightError, import_coco, resolve_options
 
-        preflight = jobs.get(request.preflight_job)
+        preflight = jobs.get_visible(request.preflight_job)
         if preflight is None or preflight.kind != "preflight":
             raise _error(404, "that preflight is no longer available; run preflight again")
         if preflight.status != "done" or preflight.payload is None:
@@ -4319,6 +4378,7 @@ def create_app(
 
         existing = {p["name"] for p in index.projects()}
         layout = ProjectLayout(config.project_root)
+        layout.project(request.project_name.strip())
         # The generated example is for trying Granum: it never uses up a plan's projects.
         from_example = all(_within(Url(s.annotations), [example.examples_dir(config.project_root)])
                            for s in preflight.payload.sources)
@@ -4373,7 +4433,7 @@ def create_app(
             index.refresh(force=True)
             return result
 
-        return jobs.start("import", work).to_dict()
+        return jobs.start("import", work, context={"project": request.project_name.strip(), "dataset": dataset_name}).to_dict()
 
     @app.post("/api/examples/shapes")
     def example_shapes() -> dict[str, Any]:
@@ -4391,17 +4451,21 @@ def create_app(
 
     @app.get("/api/jobs/{job_id}")
     def job_status(job_id: str) -> dict[str, Any]:
-        job = jobs.get(job_id)
+        job = jobs.get_visible(job_id)
         if job is None:
             raise _error(404, "no such job; the service may have restarted")
         return job.to_dict()
 
     @app.post("/api/jobs/{job_id}/cancel")
     def job_cancel(job_id: str) -> dict[str, Any]:
-        job = jobs.get(job_id)
+        job = jobs.get_visible(job_id)
         if job is None:
             raise _error(404, "no such job")
-        job.cancel.set()
+        actor = principal.get()
+        if actor is not None and actor.role != "admin" and job.kind.startswith("compute-") and job.kind != "compute-run":
+            raise _error(403, "Only administrators can cancel plugin environment changes")
+        if job.status == "running" and not job.committed:
+            job.cancel.set()
         return job.to_dict()
 
     # -- media --------------------------------------------------------------
@@ -4422,13 +4486,13 @@ def create_app(
         grid of 2000-pixel photos does not ship megabytes per cell.
         """
         target = Url(url)
+        # Authorization precedes shared cache hits: a cached image remains private.
+        if not _is_referenced(target):
+            raise _error(403, "This media is not referenced by an accessible dataset or import.")
         cache_key = f"{target}|{size or 0}"
         cached = cache.get(cache_key)
         if cached is not None:
             return Response(content=cached, media_type="image/jpeg" if size else _media_type(target))
-
-        if not _is_referenced(target):
-            raise _error(403, f"{target} is not referenced by any indexed Table")
 
         served = target
         if size is not None and project and dataset:
@@ -4452,14 +4516,15 @@ def create_app(
         cache.put(cache_key, data)
         return Response(content=data, media_type=media_type)
 
-    referenced: dict[str, Any] = {"key": None, "urls": frozenset()}
+    referenced: dict[str, Any] = {"entry": None}
 
     def _referenced_urls() -> frozenset[str]:
         """Every image URL referenced by an indexed Table, rebuilt only when the index changes."""
         entries = [e for e in index.entries() if e.type_name in {"table", "metrics_table"}]
         key = tuple(sorted(str(e.url) for e in entries))
-        if referenced["key"] == key:
-            return referenced["urls"]
+        cached_references = referenced["entry"]
+        if cached_references is not None and cached_references[0] == key:
+            return cached_references[1]
         urls: set[str] = set()
         for entry in entries:
             try:
@@ -4474,8 +4539,9 @@ def create_app(
                 for value in arrow.column(column).to_pylist():
                     if value:
                         urls.add(Url(value).resolved)
-        referenced.update(key=key, urls=frozenset(urls))
-        return referenced["urls"]
+        result = frozenset(urls)
+        referenced["entry"] = (key, result)
+        return result
 
     def _is_referenced(target: Url) -> bool:
         resolved = target.resolved
@@ -4484,14 +4550,15 @@ def create_app(
         live = {job.id for job in jobs.all()}
         for job_id in [k for k in preflight_media if k not in live]:
             preflight_media.pop(job_id, None)
-        return any(resolved in urls for urls in preflight_media.values())
+        visible = {job.id for job in jobs.all_visible()}
+        return any(resolved in urls for job_id, urls in preflight_media.items() if job_id in visible)
 
     from granum.service.analysis import register_analysis
     from granum.service.compute import register_compute
     from granum.service.segmentation import register_segmentation
 
     register_analysis(app, table_at=_table_at, run_at=_run_at, jobs=jobs, index=index, config=config)
-    register_compute(app, table_at=_table_at, jobs=jobs, index=index, config=config)
+    register_compute(app, table_at=_table_at, jobs=jobs, index=index, config=config, limits=limits)
     register_segmentation(app, table_at=_table_at, jobs=jobs, environment=_training_environment, busy=_running_model_job, config=config)
 
     # -- dashboard ------------------------------------------------------------

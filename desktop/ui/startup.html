@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; base-uri 'none'">
+<title>Granum</title><link rel="stylesheet" href="startup.css"></head>
+<body><header class="titlebar"><span>GRANUM</span><div><button id="minimize" aria-label="Minimize">−</button><button id="maximize" aria-label="Maximize or restore">□</button><button id="close" aria-label="Close Granum">×</button></div></header>
+<main><section class="startup-card"><img src="../assets/granum-256.png" alt="" width="72" height="72"><span class="eyebrow">YOUR DATA. YOUR WORKSPACE.</span><h1 id="heading">Make every sample count.</h1><p id="message" role="status">Preparing your workspace…</p><div id="progress" aria-label="Starting Granum"><span></span></div><button id="retry" hidden>Reconnect to workspace</button><details id="details" hidden><summary>Connection details</summary><pre id="error"></pre><button id="logs">Open logs folder</button></details><footer>Granum AI <span>Data · Review · Models</span></footer></section></main>
+<script src="startup.js"></script></body></html>

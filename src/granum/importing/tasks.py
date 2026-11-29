@@ -11,6 +11,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
+from granum.formats.coco_contract import valid_bbox
+
 #: Task id -> display name, in the order the import form lists them.
 TASKS: dict[str, str] = {
     "object_detection": "Object detection",
@@ -41,7 +43,7 @@ def _has_keypoints(annotation: dict[str, Any]) -> bool:
 
 def _covers_image(annotation: dict[str, Any], image: dict[str, Any] | None) -> bool:
     box = annotation.get("bbox")
-    if not image or not isinstance(box, list) or len(box) != 4:
+    if not image or not valid_bbox(box):
         return False
     try:
         width, height = float(image["width"]), float(image["height"])

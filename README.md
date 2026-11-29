@@ -159,8 +159,8 @@ history, open any version, and train on exactly the one you mean. Earlier versio
 - **Formats**: COCO and YOLO import and export, image folders, Ultralytics and RF-DETR integrations.
 - **Storage**: local disk by default; S3, GCS and Azure through fsspec.
 - **Local and locked down**: loopback-only by default, Host and Origin checks, every path validated against configured roots.
-- **Shared access**: optional authenticated HTTPS with workspace-wide roles and server-derived authors;
-  no per-project tenancy or SSO. [Setup and operational limits](docs/hardening.md).
+- **Shared access**: optional authenticated HTTPS with roles, exact project grants, assigned import
+  folders and server-derived authors. SSO remains planned. [Setup and migration](docs/hardening.md).
 - **Recovery and integrity**: primary editor browser drafts, stale-edit conflicts, idempotent commits,
   local writer locks, media fingerprints and checksummed project backup/restore.
 
@@ -173,26 +173,26 @@ If no qualified platform artifact is offered, request the intended pilot build. 
 
 ### Download and run (Linux)
 
-1. Obtain the qualified **`Granum-<version>-x86_64.AppImage`** and verify its manifest/checksum.
-  It bundles the core runtime and dashboard, not every training dependency or GPU driver.
-2. Make it executable and open it:
+The current desktop source uses Electron with a bundled Python engine. For Ubuntu/Debian, the intended
+download is **`granum_<version>_amd64.deb`**. After that exact artifact has passed desktop qualification,
+verify its manifest/checksum and install it through the software installer, or:
 
-   ```bash
-   chmod +x Granum-0.1.0-x86_64.AppImage
-   ./Granum-0.1.0-x86_64.AppImage
-   ```
+```bash
+sudo apt install ./granum_<version>_amd64.deb
+granum open
+```
 
-   (or right-click → Properties → *Allow executing file as program*, then double-click).
-
-Use the exact verified filename in place of the example above. The packaged core does not require a
-separate developer Python/Node install; platform runtime requirements still apply. The Linux installation
-flow registers a launcher and user service. Check status and retain the previous artifact for rollback.
+Replace `<version>` with the downloaded filename. The package adds an application-menu entry and the
+`granum` terminal command. It includes Python and Electron; users do not install Python, Node or Qt.
+The AppImage remains a secondary portable build for systems permitting Chromium's user-namespace
+sandbox. Use the installed package on distributions that restrict it. See [Desktop setup](docs/desktop.md)
+for source builds, terminal setup and the migration's current qualification limits.
 
 **Training** can download several gigabytes of packages into its add-on environment; pretrained weights,
 version checks and configured framework integrations may also use the network. CUDA requires a compatible
 NVIDIA driver. Core local import/review does not require a GPU.
 
-Confirmed project writes persist on disk. Unsaved recovery drafts belong to the browser profile and
+Confirmed project writes persist on disk. Unsaved recovery drafts belong to the desktop profile and
 have acknowledged-storage limits; externally referenced media needs separate protection. Common Linux defaults:
 
 | What | Where |
@@ -200,21 +200,21 @@ have acknowledged-storage limits; externally referenced media needs separate pro
 | Projects, dataset versions, reviews, comments, shipments, runs | `~/granum` |
 | Trained and downloaded model weights | `~/granum-training` |
 | Settings (project location, port) | `~/.config/granum/config.granum.yaml` |
-| The app, and the training add-on | `~/.local/share/granum` |
+| Installed app / training add-on | `/opt/granum` / `~/.local/share/granum` |
 
-To upgrade, open a newer AppImage once. To uninstall, run `~/.local/share/granum/Granum.AppImage app uninstall`;
-your data is kept.
+Before upgrading or uninstalling, finish or cancel active jobs, close the desktop and run `granum app stop`.
+Use the package manager to upgrade or remove the `.deb`; project data is kept separately.
 
 ### Download and run (Windows)
 
-1. Download **`Granum-0.1.0-Setup.exe`** from the releases page (Windows 11, 64-bit; it also installs
-   on Windows 10, where the dashboard opens in your web browser instead of its own window).
+1. Obtain the qualified **`Granum-<version>-Setup.exe`** for Windows x64. The current source provides
+   the same standalone Electron desktop on Windows and Linux; it does not automatically fall back to a browser.
 2. Verify the qualified artifact's checksum and publisher, then follow the per-user installer. If
   Windows warns or the publisher is unexpected, stop and verify with the maintainer rather than
   bypassing SmartScreen to follow a tutorial.
 
-The bundle includes the core runtime. Check the specific artifact's supported Windows versions and
-window/browser mode. Confirm service state before backup; closing a window during an active job is not
+The bundle includes the core runtime and a **Granum terminal** Start-menu shortcut. Check the specific
+artifact's qualified Windows versions. Confirm service state before backup; closing a window during an active job is not
 proof that all writers stopped. Training dependencies and network behaviour have the same separate
 boundaries as on Linux.
 
@@ -226,7 +226,8 @@ boundaries as on Linux.
 | The app | `%LOCALAPPDATA%\Programs\Granum` |
 | The training add-on, window storage and logs | `%LOCALAPPDATA%\Granum` |
 
-To upgrade, run a newer Setup.exe. To uninstall, use *Settings → Apps → Granum*; your data is kept.
+To upgrade or uninstall, finish or cancel jobs, close the desktop, and run `granum app stop` in the Granum
+terminal. Then run the newer Setup.exe or use *Settings → Apps → Granum*; your data is kept.
 Datasets can be imported from your user folder and any local or removable drive.
 
 ### From source
@@ -339,7 +340,8 @@ granum/
 │       └── store/          State, filtering, editing, selection
 ├── .github/workflows/      CI: lint, backend tests (3.10 to 3.12), dashboard tests and build
 ├── website/                The public site, its documentation and the licence server (deployed on Vercel)
-├── packaging/linux/        Builds the self-contained AppImage (Python, Qt WebEngine window, dashboard)
+├── desktop/                Standalone Electron shell, native dialogs and startup recovery
+├── packaging/linux/        Builds the installed .deb and portable AppImage with a bundled Python engine
 ├── packaging/windows/      Builds the Windows installer (same bundle, packed by Inno Setup)
 ├── install.sh              One-command install, upgrade and uninstall as a desktop app
 ├── hatch_build.py          Builds the dashboard into the package during pip install
@@ -380,8 +382,9 @@ See [docs/development.md](docs/development.md) for conventions and the release b
 **Alpha (0.1).** The course records the real import/review/version/train/compare/approval/export/restore
 workflow on a small aerial subset. Its weak models are not deployment recommendations. Known limits:
 
-- Local mode has self-reported names. Shared mode has authenticated roles but reads are workspace-wide;
-  per-project access, SSO and assignments are not implemented.
+- Local mode has self-reported names. Shared mode has authenticated roles and optional exact project
+  grants. Legacy accounts retain workspace-wide access until explicitly restricted. SSO and reviewer
+  assignments remain planned.
 - Both primary image editors keep recoverable drafts in the same browser profile; stale drafts are
   blocked from replay. Drafts are not server backups or cross-device synchronization.
 - RT-DETR and RF-DETR training have been smoke-tested only.

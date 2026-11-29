@@ -349,6 +349,12 @@ class Table(GranumObject):
 
     def to_arrow(self) -> pa.Table:
         """The backing Arrow table, loaded from the row cache on first access."""
+        from granum.core.access import project_policy
+
+        policy = project_policy.get()
+        if policy is not None:
+            policy.object(self.url, self.to_dict())
+            policy.object(self.url / ROW_CACHE_FILENAME)
         if self._arrow is None:
             path = self.url / ROW_CACHE_FILENAME
             if not path.exists():

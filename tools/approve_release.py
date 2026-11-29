@@ -12,8 +12,8 @@ import json
 import re
 from pathlib import Path
 
-#: Platform -> the ending of its installer's file name.
-INSTALLERS = {"linux": ".AppImage", "windows": "-Setup.exe"}
+#: Prefer the system-installed Linux desktop; retain compatibility with older AppImage releases.
+INSTALLERS = {"linux": (".deb", ".AppImage"), "windows": ("-Setup.exe",)}
 
 
 class NotPublishable(ValueError):
@@ -24,8 +24,12 @@ def describe(folder: Path, *, revision: str | None = None) -> dict:
     """``release.json`` for the build in ``folder``; raises NotPublishable if it cannot be vouched for."""
     files: dict[str, dict[str, str]] = {}
     builds = []
-    for platform, ending in INSTALLERS.items():
-        found = sorted(p for p in folder.iterdir() if p.name.endswith(ending))
+    for platform, endings in INSTALLERS.items():
+        found = []
+        for ending in endings:
+            found = sorted(p for p in folder.iterdir() if p.is_file() and p.name.endswith(ending))
+            if found:
+                break
         if len(found) != 1:
             raise NotPublishable(f"expected one {platform} installer (*{ending}), found {len(found)}")
         installer = found[0]

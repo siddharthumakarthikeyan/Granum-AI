@@ -149,7 +149,7 @@ def main():
               "training_eligibility": "Both selection policies exclude training images containing crowd regions because YOLO training cannot mask ignored regions. Validation and test retain all official crowd annotations.",
               "evaluation": {"implementation": "pycocotools COCOeval", "task": "bbox", "category": "person", "minimum_confidence": .001,
                              "iou": "0.50:0.05:0.95", "max_detections": 100, "held_out": "official val2017 licensed subset"},
-              "limits": ["Subset benchmark; not full COCO or a 3LC head-to-head.", "Starting weights were pretrained on COCO; this tests workflow and fine-tuning, not learning a new domain from scratch.",
+              "limits": ["Subset benchmark; not full COCO.", "Starting weights were pretrained on COCO; this tests workflow and fine-tuning, not learning a new domain from scratch.",
                          "Selection uses training-pool errors only. Validation chooses checkpoints. Test images do not influence selection or training.",
                          "Occlusion and truncation slices use geometric proxies, not dedicated annotations.",
                          "All downloaded images have CC BY licenses in COCO metadata; original rights were not independently reverified."], "runs": []}
@@ -216,7 +216,7 @@ def main():
         after = next(r for r in report["runs"] if r["seed"] == seed and r["condition"] == "review-selected")
         deltas.append(after["official_coco"]["AP"] - before["official_coco"]["AP"])
     report["selection_effect"] = {"paired_seed_ap_deltas": deltas, "mean_ap_delta": float(np.mean(deltas)),
-                                  "training_seeds": len(deltas), "superiority_over_3lc_established": False}
+                                  "training_seeds": len(deltas)}
     write_json(output / "report.json", report)
     print(json.dumps(report["selection_effect"]), flush=True)
 

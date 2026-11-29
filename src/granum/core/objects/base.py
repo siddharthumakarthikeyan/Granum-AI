@@ -15,6 +15,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, ClassVar
 
+from granum.core.access import check_object
 from granum.core.layout import INDEX_FILENAME, OBJECT_FILENAME
 from granum.core.url import Url
 from granum.errors import GranumError, ImmutableError, ObjectNotFoundError
@@ -65,10 +66,13 @@ def touch_index_markers(url: Url, *, stop_at: Url | None = None, max_depth: int 
 
 def read_object_payload(url: Url) -> dict[str, Any]:
     """Load the serialized body of the object stored at ``url``."""
+    check_object(Url(url))
     target = Url(url) / OBJECT_FILENAME
+    check_object(target)
     if not target.exists():
         raise ObjectNotFoundError(f"no Granum object at {url} (expected {OBJECT_FILENAME})")
     payload = json.loads(target.read_text())
+    check_object(Url(url), payload)
     if payload.get("format_version", 1) != SCHEMA_VERSION:
         raise GranumError(f"unsupported object format {payload.get('format_version')}; upgrade Granum before opening {url}")
     return payload
@@ -77,6 +81,7 @@ def read_object_payload(url: Url) -> dict[str, Any]:
 def write_object_payload(url: Url, payload: dict[str, Any]) -> Url:
     """Write an object body, then touch the index markers above it."""
     url = Url(url)
+    check_object(url, payload)
     url.mkdir()
     (url / OBJECT_FILENAME).write_text(json.dumps({"format_version": SCHEMA_VERSION, **payload}, indent=2, sort_keys=False))
     touch_index_markers(url.parent)
@@ -94,6 +99,7 @@ def write_table_payload(url: Url, arrow: Any, payload: dict[str, Any]) -> None:
     from granum.core.layout import ROW_CACHE_FILENAME
     from granum.core.storage import fsync_directory, workspace_lock
 
+    check_object(Url(url), payload)
     with workspace_lock():
         if (url / OBJECT_FILENAME).exists():
             raise GranumError(f"refusing to overwrite immutable table {url}")

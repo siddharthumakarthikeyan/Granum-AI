@@ -33,10 +33,22 @@ done
 say() { printf '\033[1;36mgranum\033[0m %s\n' "$*"; }
 fail() { printf '\033[1;31mgranum\033[0m %s\n' "$*" >&2; exit 1; }
 
+# Do this before pip changes an existing environment. A failed idle check leaves
+# the installed files intact; the installer never cancels a user's work.
+if [ -x "$VENV/bin/python" ]; then
+  PYTHONPATH="$REPO/src" "$VENV/bin/python" -m granum app stop
+fi
+if [ "$(uname -s)" = Linux ]; then
+  for process in /proc/[0-9]*/exe; do
+    executable=$(readlink "$process" 2>/dev/null || true)
+    case "$executable" in "$DATA_HOME/granum/desktop/"*) fail "close the Granum desktop before changing its installation" ;; esac
+  done
+fi
+
 if [ "$UNINSTALL" = 1 ]; then
-  if [ -x "$VENV/bin/granum" ]; then "$VENV/bin/granum" app uninstall; fi
+  if [ -x "$VENV/bin/python" ]; then PYTHONPATH="$REPO/src" "$VENV/bin/python" -m granum app uninstall; fi
   if [ -L "$BIN/granum" ] && [ "$(readlink "$BIN/granum")" = "$VENV/bin/granum" ]; then rm "$BIN/granum"; fi
-  rm -rf "$VENV"
+  rm -rf "$VENV" "$DATA_HOME/granum/desktop" "$DATA_HOME/granum/desktop.previous" "$DATA_HOME/granum/desktop.next"
   say "uninstalled. Projects, reviews, shipments and model weights were kept."
   exit 0
 fi
@@ -66,13 +78,14 @@ if [ "$TRAINING" = 1 ]; then
   "$VENV/bin/python" -m pip install --quiet ultralytics
 fi
 
-if [ "$(uname -s)" = Linux ] && ! "$VENV/bin/python" -c 'import gi
-try:
-    gi.require_version("WebKit2", "4.1")
-except ValueError:
-    gi.require_version("WebKit2", "4.0")' 2>/dev/null; then
-  say "the Granum window needs WebKitGTK; install it with: sudo apt install python3-gi gir1.2-webkit2-4.1"
-  say "(until then Granum opens in your web browser)"
+if [ "$(uname -s)" = Linux ]; then
+  say "staging the Granum desktop runtime"
+  DESKTOP_STAGE="$DATA_HOME/granum/desktop.next"
+  rm -rf "$DESKTOP_STAGE"
+  "$VENV/bin/python" "$REPO/tools/desktop_runtime.py" --output "$DESKTOP_STAGE" --platform linux
+  rm -rf "$DATA_HOME/granum/desktop.previous"
+  if [ -d "$DATA_HOME/granum/desktop" ]; then mv "$DATA_HOME/granum/desktop" "$DATA_HOME/granum/desktop.previous"; fi
+  mv "$DESKTOP_STAGE" "$DATA_HOME/granum/desktop"
 fi
 
 if [ -e "$BIN/granum" ] && [ ! -L "$BIN/granum" ]; then

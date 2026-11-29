@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api/client";
-import { EmptyState, Icon } from "./components/ui";
+import { ComputePage } from "./compute/ComputePage";
+import { Icon } from "./components/ui";
 import { ComparePage } from "./compare/ComparePage";
 import { FindingsPage } from "./findings/FindingsPage";
 import { ImportPage } from "./importing/ImportPage";
@@ -21,11 +22,11 @@ import { DashboardHeader } from "./shell/DashboardHeader";
 import { CommandPalette } from "./shell/CommandPalette";
 import { rememberProject } from "./shell/preferences";
 import { Workspace } from "./shell/Workspace";
+import { ServiceRecovery } from "./shell/ServiceRecovery";
 import { useStore } from "./store/store";
 
 export default function App() {
   const [access, setAccess] = useState<Awaited<ReturnType<typeof api.access>> | null>(null);
-  useEffect(() => { void api.access().then(setAccess).catch(() => undefined); }, []);
   const [serviceWarning, setServiceWarning] = useState("");
   useEffect(() => {
     const warn = (event: Event) => setServiceWarning(String((event as CustomEvent<string>).detail));
@@ -39,6 +40,12 @@ export default function App() {
   const boot = useStore((s) => s.boot);
   const error = useStore((s) => s.error);
   const serviceOk = useStore((s) => s.serviceOk);
+  useEffect(() => {
+    if (!serviceOk) return;
+    let alive = true;
+    void api.access().then((value) => { if (alive) setAccess(value); }).catch(() => undefined);
+    return () => { alive = false; };
+  }, [serviceOk]);
   const project = useStore((s) => s.project);
   const loadedProject = useStore((s) => s.loadedProject);
   const openProject = useStore((s) => s.openProject);
@@ -100,7 +107,7 @@ export default function App() {
 
   useEffect(() => {
     const titles: Record<string, string> = {
-      home: "Projects", licence: "Licence", overview: routedProject ?? "", datasets: "Datasets", runs: "Runs", images: "Images",
+      home: "Projects", licence: "Licence", compute: "Compute", overview: routedProject ?? "", datasets: "Datasets", runs: "Runs", images: "Images",
       import: "Import", report: "Import report", table: "Dataset", run: "Run", learning: "How images were learned", findings: "Findings", evaluation: "Evaluation", health: "Health", compare: "Compare runs", removed: "Removed images",
     };
     document.title = `${titles[route.name]}${routedProject && route.name !== "overview" ? ` - ${routedProject}` : ""} - Granum`;
@@ -118,25 +125,17 @@ export default function App() {
   }, [undoStack.length]);
 
   if (!serviceOk) {
-    return (
-      <div className="app-offline">
-        <EmptyState title="The Granum service is not reachable">
-          <p>{error}</p>
-          <p>Start it on this machine, then reload this page:</p>
-          <pre className="code-block">granum service</pre>
-        </EmptyState>
-      </div>
-    );
+    return <ServiceRecovery error={error} retry={boot} />;
   }
 
   return (
     <div className={`app${inWorkspace ? " app-workspace" : " app-dashboard"}`}>
-      <Sidebar route={route} />
+      <Sidebar route={route} shared={access?.mode === "shared"} />
       <CommandPalette route={route} />
       <main className="app-main">
         {!inWorkspace && <DashboardHeader route={route} />}
         {access?.mode === "shared" && <div className="licence-banner" role="status">
-          <Icon name="lock" size={14} /><span>Signed in as <strong>{access.name}</strong> · {access.role} · entire workspace. Author names are enforced by the service.</span>
+          <Icon name="lock" size={14} /><span>Signed in as <strong>{access.name}</strong> · {access.role} · {access.scope}. Author names are enforced by the service.</span>
         </div>}
         {licence?.mode === "read_only" && route.name !== "licence" && (
           <div className="licence-banner" role="status">
@@ -147,13 +146,16 @@ export default function App() {
         )}
         {route.name === "home" && <HomePage />}
         {route.name === "licence" && <LicencePage />}
+        {route.name === "compute" && <ComputePage project={route.project} table={route.table} />}
         {route.name === "overview" && <ProjectOverview project={route.project} />}
         {route.name === "health" && <HealthPage project={route.project} dataset={route.dataset} />}
         {route.name === "evaluation" && <EvaluationPage project={route.project} url={route.url} />}
         {route.name === "images" && <ImagesPage project={route.project} dataset={route.dataset} review={Boolean(route.review)} edit={Boolean(route.edit)} similar={Boolean(route.similar)} patches={Boolean(route.patches)} stats={Boolean(route.stats)} fieldsOpen={Boolean(route.fields)} like={route.like} open={route.open} />}
         {route.name === "datasets" && <DatasetsPage project={route.project} />}
         {route.name === "runs" && <RunsPage project={route.project} />}
-        {route.name === "import" && <ImportPage project={route.project} example={route.example} />}
+        {route.name === "import" && <ImportPage project={route.project} example={route.example} allowedProjects={access?.projects ?? null}
+          canImport={Boolean(access && (access.mode !== "shared" || ["admin", "reviewer"].includes(access.role)))}
+          canUseExample={Boolean(access && (access.mode !== "shared" || access.role === "admin"))} />}
         {route.name === "removed" && <RemovedPage project={route.project} dataset={route.dataset} />}
         {route.name === "learning" && <LearningPage project={route.project} url={route.url} />}
         {route.name === "findings" && <FindingsPage project={route.project} url={route.url} />}

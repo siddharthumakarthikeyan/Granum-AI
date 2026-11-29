@@ -290,6 +290,9 @@ def access_add_user(
     name: str,
     file: Path = typer.Option(..., "--file", help="Access registry (outside project data and backups)."),
     role: str = typer.Option("viewer", "--role", help="viewer, annotator, reviewer or admin"),
+    project: list[str] = typer.Option([], "--project", help="Grant access to an exact project name. Repeatable."),
+    all_projects: bool = typer.Option(False, "--all-projects", help="Explicit workspace-wide access."),
+    data_root: list[Path] = typer.Option([], "--data-root", help="Import folder assigned to this account; also requires a service data root."),
 ) -> None:
     """Add/update one account. Password input is hidden and never passed on the command line."""
     import json
@@ -298,10 +301,14 @@ def access_add_user(
 
     if role not in ROLES:
         raise typer.BadParameter(f"role must be one of {ROLES}")
+    if project and (all_projects or role == "admin"):
+        raise typer.BadParameter("Use project grants with a non-admin role; do not combine them with --all-projects.")
     users = SharedAccess.from_file(file).users if file.exists() else {}
     password = typer.prompt("Password (12+ characters)", hide_input=True, confirmation_prompt=True)
     try:
-        users[name] = {"role": role, "password_hash": password_hash(password)}
+        users[name] = {"role": role, "password_hash": password_hash(password),
+                       "projects": None if all_projects or role == "admin" else project,
+                       "data_roots": [str(path.resolve()) for path in data_root]}
         SharedAccess(users)
     except ValueError as exc:
         raise typer.BadParameter(str(exc)) from exc
@@ -311,6 +318,34 @@ def access_add_user(
 
     atomic_bytes(file, json.dumps({"version": 1, "users": users}, indent=2).encode(), mode=0o600)
     typer.echo(f"Updated {name} ({role}). Restart the service to apply changes/revocations.")
+
+
+@access_app.command("set-projects")
+def access_set_projects(
+    name: str,
+    file: Path = typer.Option(..., "--file"),
+    project: list[str] = typer.Option([], "--project"),
+    all_projects: bool = typer.Option(False, "--all-projects"),
+    data_root: list[Path] = typer.Option([], "--data-root"),
+) -> None:
+    """Replace an account's grants without changing its password. No projects means no access."""
+    import json
+
+    from granum.core.storage import atomic_bytes
+    from granum.service.auth import SharedAccess
+
+    if project and all_projects:
+        raise typer.BadParameter("Choose explicit project grants or --all-projects.")
+    try:
+        users = SharedAccess.from_file(file).users
+        if name not in users:
+            raise ValueError("No such account")
+        users[name].update(projects=None if all_projects else project, data_roots=[str(path.resolve()) for path in data_root])
+        SharedAccess(users)
+        atomic_bytes(file, json.dumps({"version": 1, "users": users}, indent=2).encode(), mode=0o600)
+    except (OSError, ValueError, KeyError) as exc:
+        raise typer.BadParameter(str(exc)) from exc
+    typer.echo(f"Updated grants for {name}. Restart the service to apply changes/revocations.")
 
 
 @import_app.command("coco")
@@ -489,9 +524,27 @@ def app_uninstall() -> None:
     """Remove the background service and launcher. Projects and model weights are kept."""
     from granum.cli import desktop
 
-    for step in desktop.uninstall():
+    try:
+        steps = desktop.uninstall(int(_config().get("service.port")))
+    except RuntimeError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    for step in steps:
         typer.echo(step)
     typer.echo(f"your data is untouched in {_config().project_root}")
+
+
+@app_app.command("stop")
+def app_stop() -> None:
+    """Stop the local engine only when idle. Running jobs are never force-stopped."""
+    from granum.cli import desktop
+
+    try:
+        desktop.stop_service(int(_config().get("service.port")))
+    except RuntimeError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo("Granum's local engine is stopped. Reopen the app or run `granum open --no-window` to start it.")
 
 
 @app_app.command("status")
@@ -520,6 +573,21 @@ def app_status() -> None:
         typer.echo(f"{name:<14} {value}")
 
 
+@app_app.command("connection", hidden=True)
+def app_connection() -> None:
+    """Machine-readable connection settings for the desktop shell."""
+    import json
+
+    from granum.cli import desktop
+
+    config = _config()
+    typer.echo(json.dumps({
+        "url": desktop.url_for(int(config.get("service.port"))),
+        "project_root": str(_local_project_root(config)),
+        "state_dir": str(desktop.AppPaths.for_user().state),
+    }))
+
+
 @app.command("open")
 def open_dashboard(
     browser: bool = typer.Option(False, "--browser", help="Open in the web browser instead of the Granum window."),
@@ -530,6 +598,8 @@ def open_dashboard(
 
     from granum.cli import desktop
 
+    if browser and no_window:
+        raise typer.BadParameter("Choose --browser or --no-window, not both.")
     config = _config()
     root = _local_project_root(config)
     port = int(config.get("service.port"))
@@ -540,11 +610,20 @@ def open_dashboard(
             for step in desktop.install(port, root):
                 typer.echo(step)
         except RuntimeError as exc:
-            typer.echo(f"granum: could not install the background service ({exc}); starting it for this session", err=True)
+            message = f"Granum could not update its installation: {exc}"
+            typer.echo(f"error: {message}", err=True)
+            desktop.show_error(message)
+            raise typer.Exit(1) from exc
     # The first start after installing on Windows can take half a minute while the virus
     # scanner reads every new file.
-    if not desktop.ensure_running(port, root, wait=90.0 if os.name == "nt" else 20.0):
-        message = f"Granum did not start; see {desktop.AppPaths.for_user().state / 'service.log'}"
+    startup_detail = ""
+    try:
+        started = desktop.ensure_running(port, root, wait=90.0 if os.name == "nt" else 20.0)
+    except (OSError, RuntimeError) as exc:
+        started = False
+        startup_detail = f"\nDetails: {exc}"
+    if not started:
+        message = f"Granum did not start; see {desktop.AppPaths.for_user().state / 'service.log'}{startup_detail}"
         typer.echo(f"error: {message}", err=True)
         desktop.show_error(message)
         raise typer.Exit(1)
@@ -552,41 +631,38 @@ def open_dashboard(
     typer.echo(f"granum: dashboard on {address}")
     if no_window:
         return
+    if browser:
+        if not webbrowser.open(address):
+            typer.echo(f"error: the browser could not open. Open {address} manually.", err=True)
+            raise typer.Exit(1)
+        return
     desktop.log_launch_environment()
-    if not browser and desktop.window_available():
-        try:
-            desktop.open_window(port)
+    try:
+        if desktop.window_available():
+            desktop.open_window(port, root)
             if os.name == "nt":
                 desktop.stop_if_idle(port)
             return
-        except Exception as exc:  # noqa: BLE001 - any window failure falls back to the browser
-            typer.echo(f"granum: the Granum window could not open ({exc}); opening the browser instead", err=True)
-    elif not browser and (runner := desktop.installed_runner()) is not None:
-        typer.echo(f"granum: opening the window with the installed app ({runner[0]})", err=True)
-        os.environ["GRANUM_HANDED_OVER"] = "1"
-        os.execv(runner[0], [*runner, "open"])
-    elif not browser and os.name == "nt":
-        from granum.cli import window as qt_window
-
-        typer.echo(f"granum: the Granum window cannot run on this system ({qt_window.load_error}); "
-                   "opening the browser instead", err=True)
-        webbrowser.open(address)
-        detail = f"\n\nTechnical detail: {qt_window.load_error}" if qt_window.load_error else ""
-        # After the browser, since the dialog waits for the person to close it.
-        desktop.show_error(
-            "Granum runs in your web browser on this PC.\n\n"
-            "Its own window needs Windows components this edition of Windows does not have, so "
-            "Granum opens in your default browser instead. Everything works the same there." + detail,
-            icon="info", once="window-unavailable.txt",
-        )
-        return
-    elif not browser:
-        typer.echo(
-            "granum: no window toolkit or display was found (the window needs pywebview and WebKitGTK, "
-            "or the Granum app); opening the browser instead",
-            err=True,
-        )
-    webbrowser.open(address)
+        if (runner := desktop.installed_runner()) is not None:
+            typer.echo(f"granum: opening the window with the installed app ({runner[0]})", err=True)
+            os.environ["GRANUM_HANDED_OVER"] = "1"
+            os.environ["GRANUM_SERVICE_PORT"] = str(port)
+            os.execv(runner[0], [*runner, "--project-root-url", str(root), "open"])
+            return
+        detail = "The Electron desktop runtime or graphical display is unavailable. For source setup, see docs/desktop.md; Qt is no longer used."
+    except Exception as exc:  # noqa: BLE001 - report toolkit/handover failures with a recovery path
+        detail = str(exc)
+    message = (
+        "Granum could not open its desktop window.\n\n"
+        "Reopen Granum from your desktop session. If this continues, reinstall the desktop app "
+        "for your operating system. Your project data is kept separately.\n\n"
+        f"Details: {detail}\nLogs: {desktop.AppPaths.for_user().state / 'launch.log'}\n\n"
+        "For a terminal or remote session, use `granum open --no-window`. "
+        "Optional browser access is available with `granum open --browser`."
+    )
+    typer.echo(f"error: {message}", err=True)
+    desktop.show_error(message)
+    raise typer.Exit(1)
 
 
 @config_app.command("show")

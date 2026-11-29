@@ -13,6 +13,10 @@ class PluginError(GranumError):
     pass
 
 
+class PluginConflict(PluginError):
+    pass
+
+
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -32,7 +36,7 @@ class Parameter(Contract):
                  isinstance(value, str) and len(value) <= 2000)
         if not valid or self.kind == "choice" and value not in self.choices:
             raise PluginError(f"Invalid value for {self.label}")
-        if self.kind in {"integer", "number"} and (not math.isfinite(value) or
+        if self.kind in {"integer", "number"} and (abs(value) > 1.7976931348623157e308 or not math.isfinite(value) or
                 self.minimum is not None and value < self.minimum or self.maximum is not None and value > self.maximum):
             raise PluginError(f"{self.label} is outside its allowed range")
         return value
@@ -95,3 +99,33 @@ ANNOTATIONS = Manifest(
     },
     outputs={"object_count": "integer", "small_object_count": "integer", "border_touch_count": "integer", "max_box_iou": "number"},
 )
+
+FAILURE_SLICES = Manifest(
+    id="failure-slices", version="1.0.0", title="Failure slice analysis",
+    description="Find groups with higher observed error rates. Map a boolean error column (true means an error) and a category such as camera, condition or class. Shows counts and uncertainty; small groups do not trigger review flags.",
+    entrypoint="granum_compute_sdk.failure_slices:run",
+    inputs={"error": ["bool"], "group": ["string", "int64", "categorical_label"]},
+    parameters={
+        "min_samples": Parameter(label="Minimum samples per group and comparison", kind="integer", default=20, minimum=5, maximum=100000),
+        "min_gap": Parameter(label="Minimum error-rate gap (0–1)", kind="number", default=.1, minimum=0, maximum=1),
+    },
+    outputs={"error_rate": "number", "rate_gap": "number", "review_priority": "number", "review_candidate": "boolean", "evidence": "string"},
+)
+
+FAILURE_DISCOVERY = Manifest(
+    id="failure-discovery", version="1.0.0", title="Automatic failure discovery",
+    description="Search numeric or categorical features and their interactions, then check frozen candidates on separate confirmation data. Map partition values discovery/confirmation, unique independent sample keys, boolean errors and two distinct feature columns.",
+    entrypoint="granum_compute_sdk.discovery:run",
+    inputs={"error": ["bool"], "partition": ["string"], "sample_key": ["string", "int64"],
+            "feature_a": ["string", "int64", "float32", "float64", "bool", "categorical_label"],
+            "feature_b": ["string", "int64", "float32", "float64", "bool", "categorical_label"]},
+    parameters={
+        "min_samples": Parameter(label="Minimum confirmation/group support", kind="integer", default=20, minimum=10, maximum=10000),
+        "min_gap": Parameter(label="Minimum error-rate gap (0–1)", kind="number", default=.1, minimum=0, maximum=1),
+        "max_candidates": Parameter(label="Maximum frozen confirmation candidates", kind="integer", default=6, minimum=1, maximum=12),
+        "interactions": Parameter(label="Search two-feature interactions", kind="boolean", default=True),
+    },
+    outputs={"review_candidate": "boolean", "review_priority": "number", "evidence": "string"},
+)
+
+BUNDLED = (ANNOTATIONS, FAILURE_SLICES, FAILURE_DISCOVERY)

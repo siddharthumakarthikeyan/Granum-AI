@@ -28,7 +28,7 @@ function stepIndex(step: Step): number {
   return STEPS.findIndex((s) => s.id === step);
 }
 
-export function ImportPage({ project, example }: { project?: string; example?: boolean }) {
+export function ImportPage({ project, example, allowedProjects = null, canImport = true, canUseExample = true }: { project?: string; example?: boolean; allowedProjects?: string[] | null; canImport?: boolean; canUseExample?: boolean }) {
   const step = useImport((s) => s.step);
   const reset = useImport((s) => s.reset);
   const projectName = useImport((s) => s.projectName);
@@ -40,10 +40,10 @@ export function ImportPage({ project, example }: { project?: string; example?: b
   // Opened from "Try the example project": start with the generated dataset chosen.
   const exampleAsked = useRef(false);
   useEffect(() => {
-    if (!example || exampleAsked.current || step !== "choose" || sourceCount) return;
+    if (!example || exampleAsked.current || step !== "choose" || sourceCount || !canImport || !canUseExample || allowedProjects !== null) return;
     exampleAsked.current = true;
     void loadExample();
-  }, [example, step, sourceCount, loadExample]);
+  }, [example, step, sourceCount, loadExample, canImport, canUseExample, allowedProjects]);
   // Adding data fixes the project; creating one starts from a free name.
   useEffect(() => {
     if (step !== "choose") return;
@@ -70,9 +70,9 @@ export function ImportPage({ project, example }: { project?: string; example?: b
           </li>
         ))}
       </ol>
-      {step === "choose" && <SourcePicker project={project} />}
+      {step === "choose" && <SourcePicker project={project} allowedProjects={allowedProjects} canImport={canImport} canUseExample={canUseExample} />}
       {step === "checking" && <Checking />}
-      {(step === "review" || step === "importing") && <Review />}
+      {(step === "review" || step === "importing") && <Review allowed={canImport && (allowedProjects === null || allowedProjects.includes(projectName.trim()))} />}
       {step === "done" && <Done />}
     </div>
   );
@@ -95,7 +95,7 @@ function Checking() {
   );
 }
 
-function Review() {
+function Review({ allowed = true }: { allowed?: boolean }) {
   const report = useImport((s) => s.report)!;
   const choices = useImport((s) => s.choices);
   const choose = useImport((s) => s.choose);
@@ -169,6 +169,7 @@ function Review() {
           </label>
 
           {error && <p className="form-error">{error}</p>}
+          {!allowed && <p className="form-error">This account cannot import into the selected project. Ask the workspace administrator to update its role or project grants.</p>}
           {importing ? (
             <div aria-live="polite">
               <Progress done={importJob?.done ?? 0} total={importJob?.total ?? 0} />
@@ -177,7 +178,7 @@ function Review() {
           ) : (
             <button
               className="button primary large"
-              disabled={fatal.length > 0 || !projectName.trim()}
+              disabled={!allowed || fatal.length > 0 || !projectName.trim()}
               onClick={() => (mismatches.length ? setConfirming(true) : void runImport())}
             >
               Import
@@ -195,7 +196,7 @@ function Review() {
             <>
               <span className="spacer" />
               <button onClick={() => { setConfirming(false); backToChoose(); }}>Change project type</button>
-              <button className="primary" disabled={fatal.length > 0 || !projectName.trim()} onClick={() => { setConfirming(false); void runImport(); }}>
+              <button className="primary" disabled={!allowed || fatal.length > 0 || !projectName.trim()} onClick={() => { setConfirming(false); void runImport(); }}>
                 Import anyway
               </button>
             </>

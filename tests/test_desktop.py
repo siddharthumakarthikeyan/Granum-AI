@@ -22,6 +22,7 @@ def home(tmp_path, monkeypatch):
     # Never reach the real user's service manager from a test.
     monkeypatch.setenv("GRANUM_NO_SYSTEMD", "1")
     monkeypatch.delenv("APPIMAGE", raising=False)
+    monkeypatch.setattr(desktop, "is_up", lambda *_args, **_kwargs: False)
     return tmp_path
 
 
@@ -139,3 +140,147 @@ def test_window_finds_the_display_when_a_launcher_does_not_pass_it(tmp_path, mon
 
     desktop.adopt_session_display()
     assert desktop.os.environ["WAYLAND_DISPLAY"] == "wayland-0"
+
+
+@pytest.mark.parametrize("mode", ["desktop", "missing", "crashed", "browser", "headless", "conflict", "service_failed", "service_exception"])
+def test_launch_modes_never_implicitly_open_a_browser(home, monkeypatch, mode):
+    from unittest.mock import Mock
+
+    from typer.testing import CliRunner
+
+    from granum.cli import main
+
+    opened = Mock(side_effect=RuntimeError("renderer failed") if mode == "crashed" else None)
+    browser = Mock(return_value=True)
+    running = Mock(return_value=mode != "service_failed", side_effect=OSError("Permission denied") if mode == "service_exception" else None)
+    error = Mock()
+    monkeypatch.setattr(main, "_local_project_root", lambda _: home / "projects")
+    monkeypatch.setattr(desktop, "needs_install", lambda _: False)
+    monkeypatch.setattr(desktop, "ensure_running", running)
+    monkeypatch.setattr(desktop, "window_available", lambda: mode != "missing")
+    monkeypatch.setattr(desktop, "installed_runner", lambda: None)
+    monkeypatch.setattr(desktop, "open_window", opened)
+    monkeypatch.setattr(desktop, "log_launch_environment", lambda: None)
+    monkeypatch.setattr(desktop, "show_error", error)
+    monkeypatch.setattr(desktop, "stop_if_idle", lambda _: True)
+    monkeypatch.setattr("webbrowser.open", browser)
+    flags = {"browser": ["--browser"], "headless": ["--no-window"], "conflict": ["--browser", "--no-window"]}
+    result = CliRunner().invoke(main.app, ["--no-config-file", "open", *flags.get(mode, [])])
+    assert result.exit_code == (2 if mode == "conflict" else 1 if mode in {"missing", "crashed", "service_failed", "service_exception"} else 0), result.output
+    assert browser.call_count == int(mode == "browser")
+    assert opened.call_count == int(mode in {"desktop", "crashed"})
+    if mode in {"missing", "crashed"}:
+        assert error.call_count == 1 and "launch.log" in result.output
+        assert "--no-window" in result.output and "--browser" in result.output
+    if mode == "conflict":
+        running.assert_not_called()
+    if mode == "service_exception":
+        assert error.call_count == 1 and "Permission denied" in result.output
+
+
+def test_installed_runtime_handover_preserves_root_and_port(home, monkeypatch):
+    from unittest.mock import Mock
+
+    from typer.testing import CliRunner
+
+    from granum.cli import main
+
+    monkeypatch.setenv("GRANUM_SERVICE_PORT", "9123")
+    monkeypatch.setenv("GRANUM_HANDED_OVER", "")
+    monkeypatch.setattr(main, "_local_project_root", lambda _: home / "chosen data")
+    monkeypatch.setattr(desktop, "needs_install", lambda _: False)
+    monkeypatch.setattr(desktop, "ensure_running", lambda *args, **kwargs: True)
+    monkeypatch.setattr(desktop, "window_available", lambda: False)
+    monkeypatch.setattr(desktop, "log_launch_environment", lambda: None)
+    monkeypatch.setattr(desktop, "installed_runner", lambda: ["/installed/python", "-m", "granum"])
+    monkeypatch.setattr(desktop, "show_error", Mock())
+    handover = Mock(side_effect=OSError("Cannot execute installed runtime"))
+    browser = Mock()
+    monkeypatch.setattr(main.os, "execv", handover)
+    monkeypatch.setattr("webbrowser.open", browser)
+    result = CliRunner().invoke(main.app, ["--no-config-file", "open"])
+    assert result.exit_code == 1 and "Cannot execute installed runtime" in result.output
+    handover.assert_called_once_with("/installed/python", ["/installed/python", "-m", "granum", "--project-root-url", str(home / "chosen data"), "open"])
+    assert main.os.environ["GRANUM_SERVICE_PORT"] == "9123"
+    browser.assert_not_called()
+
+
+def test_native_runtime_failure_is_reported_to_the_launcher(home, monkeypatch):
+    commands = []
+    monkeypatch.setattr(desktop, "desktop_command", lambda: ["/installed/Granum"])
+
+    def aborted(command, **kwargs):
+        commands.append(command)
+        assert kwargs["env"]["GRANUM_SERVICE_PORT"] == "9123"
+        kwargs["stderr"].write(b"native loader diagnostic\n")
+        return subprocess.CompletedProcess(command, 7)
+
+    monkeypatch.setattr(desktop.subprocess, "run", aborted)
+    with pytest.raises(RuntimeError, match="exited with code 7"):
+        desktop.open_window(9123)
+    assert commands == [["/installed/Granum"]]
+    assert "native loader diagnostic" in (desktop.AppPaths.for_user().state / "launch.log").read_text()
+
+
+@pytest.mark.parametrize("operation", ["install", "uninstall", "stop"])
+def test_installation_changes_refuse_to_interrupt_busy_work(home, monkeypatch, operation):
+    from unittest.mock import Mock
+
+    paths = desktop.AppPaths.for_user()
+    paths.unit.parent.mkdir(parents=True)
+    paths.unit.write_text("existing service --port 8000\n")
+    monkeypatch.setattr(desktop, "is_up", lambda *_args: True)
+    monkeypatch.setattr(desktop, "stop_if_idle", lambda *_args: False)
+    monkeypatch.setattr(desktop, "has_systemd", lambda: True)
+    systemctl = Mock()
+    monkeypatch.setattr(desktop, "systemctl", systemctl)
+    with pytest.raises(RuntimeError, match="No process was force-stopped"):
+        if operation == "install":
+            desktop.install(8000, home / "projects")
+        elif operation == "uninstall":
+            desktop.uninstall()
+        else:
+            desktop.stop_service(8000)
+    assert paths.unit.read_text() == "existing service --port 8000\n"
+    systemctl.assert_not_called()
+
+
+def test_idle_stop_waits_for_shutdown_without_killing_a_process(home, monkeypatch):
+    from unittest.mock import Mock
+
+    is_up = Mock(side_effect=[True, True, False])
+    stop = Mock(return_value=True)
+    monkeypatch.setattr(desktop, "is_up", is_up)
+    monkeypatch.setattr(desktop, "stop_if_idle", stop)
+    monkeypatch.setattr(desktop.time, "sleep", lambda _: None)
+    desktop.stop_service(9123)
+    stop.assert_called_once_with(9123)
+
+
+def test_idle_stop_timeout_leaves_installation_intact(home, monkeypatch):
+    monkeypatch.setattr(desktop, "is_up", lambda *_args: True)
+    monkeypatch.setattr(desktop, "stop_if_idle", lambda *_args: True)
+    with pytest.raises(RuntimeError, match="still shutting down"):
+        desktop.stop_service(8000, wait=0)
+
+
+def test_unresponsive_managed_service_is_not_force_stopped(home, monkeypatch):
+    paths = desktop.AppPaths.for_user()
+    paths.unit.parent.mkdir(parents=True)
+    paths.unit.write_text("existing service --port 8123\n")
+    monkeypatch.setattr(desktop, "has_systemd", lambda: True)
+    monkeypatch.setattr(desktop, "systemctl", lambda *args: subprocess.CompletedProcess(args, 0, "active\n", ""))
+    with pytest.raises(RuntimeError, match="did not answer"):
+        desktop.stop_service(8000)
+    assert paths.unit.exists()
+
+
+def test_terminal_stop_reports_busy_without_claiming_success(home, monkeypatch):
+    from typer.testing import CliRunner
+
+    from granum.cli import main
+
+    monkeypatch.setattr(desktop, "stop_service", lambda _: (_ for _ in ()).throw(RuntimeError("Training is still running")))
+    result = CliRunner().invoke(main.app, ["--no-config-file", "app", "stop"])
+    assert result.exit_code == 1 and "Training is still running" in result.output
+    assert "engine is stopped" not in result.output

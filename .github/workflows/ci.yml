@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev,pandas,images,service]"
-      - run: ruff check src tests hatch_build.py build_provenance.py tools/benchmark_workflows.py tools/release_manifest.py tools/smoke_package.py tools/approve_release.py
+      - run: ruff check src tests hatch_build.py build_provenance.py tools/benchmark_workflows.py tools/release_manifest.py tools/desktop_runtime.py tools/smoke_package.py tools/approve_release.py tools/run_readiness_poc.py tools/render_readiness_poc.py tools/benchmark_discovery.py
       - run: pytest -q
   test-windows:
     # The Windows app runs Python in UTF-8 mode (-X utf8); tests run the same way.
@@ -54,6 +54,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: node --test desktop/test/*.test.cjs
       - run: npm run test
         working-directory: web
       - run: npm run typecheck:e2e

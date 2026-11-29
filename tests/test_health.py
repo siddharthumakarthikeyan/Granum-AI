@@ -33,6 +33,18 @@ def test_no_held_out_set_is_a_reason_not_to_train():
     assert by_code(found)["holdout"]["severity"] == "block"
 
 
+def test_an_empty_named_holdout_does_not_count_as_evaluation_data():
+    found = report({**healthy(), "sets": {"train": 1000, "valid": 0}})
+    assert by_code(found)["holdout"]["severity"] == "block"
+
+
+def test_small_holdout_reports_counts_without_inventing_metric_precision():
+    check = by_code(report({**healthy(), "sets": {"train": 1000, "valid": 20}}))["holdout"]
+    assert check["severity"] == "warn" and check["value"] == 20
+    assert "minimum of 100" in check["detail"] and "sampling variation" in check["detail"]
+    assert "percentage point" not in check["detail"]
+
+
 def test_a_leak_blocks_and_a_few_repeats_do_not():
     found = by_code(report({**healthy(), "graph": {"leaks": 12, "redundant": 2, "alone": 0}}))
     assert found["leaks"]["severity"] == "block" and found["leaks"]["value"] == 12

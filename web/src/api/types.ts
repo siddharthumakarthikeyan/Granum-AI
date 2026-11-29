@@ -212,7 +212,7 @@ export interface ImportResult {
 
 export interface Job<T> {
   id: string;
-  kind: "preflight" | "import" | "training" | "training-install" | "release" | "embeddings" | "screening" | "prelabel" | "export" | "projection" | "segmentation";
+  kind: "preflight" | "import" | "training" | "training-install" | "release" | "embeddings" | "screening" | "prelabel" | "export" | "projection" | "segmentation" | "compute-install" | "compute-uninstall" | "compute-check" | "compute-run";
   status: "running" | "done" | "failed" | "cancelled";
   phase: string;
   done: number;
@@ -221,6 +221,7 @@ export interface Job<T> {
   error: string | null;
   result: T | null;
   log?: string[];
+  context?: Record<string, string>;
   /** Training only: progress within the current round, and seconds left in it. */
   step?: number;
   steps?: number;

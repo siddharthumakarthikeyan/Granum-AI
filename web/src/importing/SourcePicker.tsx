@@ -30,7 +30,7 @@ const TASK_DETAIL: Record<TaskId, string> = {
   classification: "One label per image",
 };
 
-export function SourcePicker({ project }: { project?: string }) {
+export function SourcePicker({ project, allowedProjects = null, canImport = true, canUseExample = true }: { project?: string; allowedProjects?: string[] | null; canImport?: boolean; canUseExample?: boolean }) {
   const sources = useImport((s) => s.sources);
   const setSources = useImport((s) => s.setSources);
   const media = useImport((s) => s.media);
@@ -44,6 +44,9 @@ export function SourcePicker({ project }: { project?: string }) {
   const projects = useStore((s) => s.projects);
   const tables = useStore((s) => s.tables);
   const [picking, setPicking] = useState(false);
+  const [nativeFolder, setNativeFolder] = useState<string | null>(null);
+  const [pickerError, setPickerError] = useState("");
+  const [choosingFolder, setChoosingFolder] = useState(false);
   const [pulling, setPulling] = useState(false);
   const pulled = useImport((s) => s.pulled);
   const setPulled = useImport((s) => s.setPulled);
@@ -62,9 +65,22 @@ export function SourcePicker({ project }: { project?: string }) {
   const taken = !project && projects.some((p) => p.name === name);
   const splitNames = sources.map((s) => s.split.trim());
   const invalid = splitNames.some((n) => !n) || new Set(splitNames).size !== splitNames.length;
-  const problem = !name ? "Name the project." : taken ? "A project with this name exists." : tasks.length === 0 ? "Choose the project type."
+  const problem = !canImport ? "Import requires the reviewer or administrator role." : !name ? "Name the project."
+    : allowedProjects !== null && !allowedProjects.includes(name) ? "Choose a project assigned to this account."
+    : allowedProjects !== null && sources.some((s) => s.format && s.format !== "coco") ? "Assigned-project imports currently support COCO. Ask an administrator to convert this source."
+    : taken ? "A project with this name exists." : tasks.length === 0 ? "Choose the project type."
     : sources.length === 0 ? "Choose the data source." : invalid ? "Split names must be unique and non-empty." : null;
   const folder = sources.length ? sources[0]!.annotations.split("/").slice(0, sources.length > 1 ? -2 : -1).join("/") : null;
+  const chooseFolder = async () => {
+    setPickerError("");
+    if (!window.granumDesktop) { setPicking(true); return; }
+    setChoosingFolder(true);
+    try {
+      const selected = await window.granumDesktop.selectDirectory();
+      if (selected) { setNativeFolder(selected); setPicking(true); }
+    } catch (error) { setPickerError(error instanceof Error ? error.message : "The folder picker could not open."); }
+    finally { setChoosingFolder(false); }
+  };
 
   return (
     <div className="create-project">
@@ -82,6 +98,8 @@ export function SourcePicker({ project }: { project?: string }) {
             {taken && <span className="small warn-text">A project with this name exists.</span>}
           </label>
         )}
+        {allowedProjects !== null && <p className="muted small">{allowedProjects.length ? `Assigned projects: ${allowedProjects.join(", ")}.` : "No projects are assigned to this account. Ask the workspace administrator for access."}</p>}
+        {!canImport && <p className="muted small">Import requires the reviewer or administrator role.</p>}
       </section>
 
       {!project && (
@@ -109,18 +127,18 @@ export function SourcePicker({ project }: { project?: string }) {
       <section className="panel-card create-section">
         <div className="create-section-head">
           <h2 className="card-title">Data source</h2>
-          <span className="muted small">COCO, YOLO and common annotation formats</span>
+          <span className="muted small">{allowedProjects === null ? "COCO, YOLO and common annotation formats" : "COCO sources within your assigned data folders"}</span>
         </div>
         {sources.length === 0 ? (
           <div className="source-options">
-            <button className="button select-folder" onClick={() => setPicking(true)}>
+            <button className="button select-folder" disabled={choosingFolder} onClick={() => void chooseFolder()}>
               <Icon name="folder" size={18} />Select folder
             </button>
             <button className="button select-folder" onClick={() => setPulling(true)}>
               <Icon name="layers" size={18} />Import from existing projects
             </button>
             {!project && (
-              <button className="button select-folder" onClick={() => void loadExample()}>
+              <button className="button select-folder" disabled={!canImport || !canUseExample || allowedProjects !== null} onClick={() => void loadExample()}>
                 <Icon name="grid" size={18} />Use the example dataset
               </button>
             )}
@@ -141,7 +159,7 @@ export function SourcePicker({ project }: { project?: string }) {
               <div className="source-folder">
                 <Icon name="folder" />
                 <span className="mono truncate" title={folder ?? undefined}>{folder}</span>
-                <button className="button subtle" onClick={() => setPicking(true)}>Change</button>
+                <button className="button subtle" disabled={choosingFolder} onClick={() => void chooseFolder()}>Change</button>
                 <button className="button subtle" onClick={() => { setSources([]); setPulled(null); }}>Clear</button>
               </div>
             )}
@@ -186,6 +204,7 @@ export function SourcePicker({ project }: { project?: string }) {
       </section>
 
       <div className="create-actions">
+        {pickerError && <p className="form-error" role="alert">{pickerError}</p>}
         {error && <p className="form-error">{error}</p>}
         {problem && (sources.length > 0 || name) && <span className="muted small">{problem}</span>}
         <span className="spacer" />
@@ -208,7 +227,7 @@ export function SourcePicker({ project }: { project?: string }) {
       )}
       {picking && (
         <FolderPicker
-          start={folder}
+          start={nativeFolder ?? folder}
           onClose={() => setPicking(false)}
           onPick={(picked) => {
             setSources(uniqueSplits(picked));

@@ -11,6 +11,7 @@ import { taskLabel } from "../importing/tasks";
 import { navigate, routeHref } from "../router";
 import { projectTone, togglePinnedProject, usePinnedProjects } from "../shell/preferences";
 import { useStore } from "../store/store";
+import { WorkspaceLaunchpad } from "./WorkspaceLaunchpad";
 
 type Sort = "recent" | "name" | "images";
 type View = "cards" | "list";
@@ -106,7 +107,7 @@ export function HomePage() {
       <div className="project-grid" role="status" aria-label="Loading projects">{[0, 1, 2].map((i) => <div className="project-skeleton" key={i}><div /><span /><span /></div>)}</div></div>;
   }
   return <div className="page projects-page">
-    <PageHeader title="Projects" subtitle="Your data, reviews, and experiments, together." actions={createButton} />
+    <PageHeader title="Your workspace" context="WORKSPACE OVERVIEW" subtitle="Your data, reviews, and experiments, together." actions={createButton} />
     {projects.length === 0 ? <section className="workspace-welcome">
       <div className="welcome-art" aria-hidden="true"><div /><div /><span><Mark size={54} /></span></div>
       <span className="dashboard-eyebrow">YOUR WORKSPACE IS READY</span>
@@ -116,6 +117,7 @@ export function HomePage() {
       <span className="welcome-note">The generated example includes label problems to explore and does not count against your plan.</span>
       <div className="welcome-steps">{[["import", "01", "Connect your data"], ["review", "02", "Review every detail"], ["runs", "03", "Measure what improves"]].map(([icon, step, label]) => <div key={step}><Icon name={icon!} size={18} /><span>{step}</span><strong>{label}</strong></div>)}</div>
     </section> : <>
+      {complete && <WorkspaceLaunchpad cards={all} />}
       <dl className="dashboard-metrics" aria-label="Workspace statistics">
         <DashboardMetric label="Total images" value={complete ? formatNumber(totals.images) : "—"} icon="images" detail={complete ? `Across ${plural(totals.datasets, "source dataset")}` : summaryError ? "Summary unavailable" : "Loading summary…"} />
         <DashboardMetric label="Annotations" value={complete ? formatNumber(totals.boxes) : "—"} icon="datasets" detail="Objects in your source datasets" />
@@ -123,7 +125,7 @@ export function HomePage() {
         <DashboardMetric label="Training runs" value={formatNumber(runCount)} icon="runs" detail={`Across ${plural(projects.length, "project")}`} />
       </dl>
       {(summaryError || (cards !== null && !complete)) && <div className="dashboard-notice" role="status"><Icon name="warn" size={16} /><span>Some summaries are unavailable. You can still open your projects.</span><button className="button subtle" onClick={() => setRefresh((value) => value + 1)}><Icon name="refresh" />Retry</button></div>}
-      {preferenceError && <div className="dashboard-notice" role="status"><Icon name="warn" size={16} /><span>Your browser could not save pinned projects. Allow site storage and try again.</span><button className="icon-button" aria-label="Dismiss pin error" onClick={() => setPreferenceError(false)}><Icon name="close" /></button></div>}
+      {preferenceError && <div className="dashboard-notice" role="status"><Icon name="warn" size={16} /><span>Granum could not save pinned projects. Check that local storage is available, then try again.</span><button className="icon-button" aria-label="Dismiss pin error" onClick={() => setPreferenceError(false)}><Icon name="close" /></button></div>}
       <section className="projects-library" aria-label="Project library">
         <div className="project-library-tabs" role="group" aria-label="Filter projects">
           <button className={filter === "all" ? "active" : ""} aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All projects<span>{projects.length}</span></button>
@@ -146,6 +148,7 @@ export function HomePage() {
           : <ProjectList cards={shown} known={byName} {...actions} />}
         <div className="projects-library-foot"><span>{shown.length === projects.length ? plural(projects.length, "project") : `${shown.length} of ${plural(projects.length, "project")}`}</span><span>Open workspace search <kbd>Ctrl / ⌘ K</kbd></span></div>
       </section>
+      <a className="workspace-compute-link" href={routeHref({ name: "compute" })}><span className="workflow-icon"><Icon name="chart" size={22} /></span><span><strong>Find what deserves a closer look.</strong><span>Analyze annotations, compare error rates across groups, and add your own compute tools.</span></span><span className="workspace-compute-action">Explore Compute<Icon name="chevron" size={16} /></span></a>
       {complete && <div className="workspace-activity">
         <section className="activity-section" aria-label="Latest runs">
           <div className="dashboard-section-head"><h2><Icon name="runs" size={17} />Latest runs</h2><span className="muted small">Most recent per project</span></div>

@@ -4,6 +4,20 @@ Import runs a **preflight** health check first and writes nothing until you have
 do about each finding. The chosen option for every finding, the counts of what it changed and the
 full report are stored with the new versions, so how a dataset came to be is always inspectable.
 
+COCO reads are bounded to 128 MiB per annotation file. Structural checks reject non-object records,
+ambiguous JSON/category definitions, invalid IDs, filenames, dimensions, area and crowd values with
+field-specific explanations before publication. Malformed boxes retain explicit preflight repair
+choices. Absolute media paths produced by format converters are preserved correctly.
+
+Full/sample media checks verify and decode the first image frame, including JPEG pixel data.
+The checking limits are 64 MiB compressed bytes and 40 million pixels per image, with four decode
+workers. Missing decoders or exceeded limits block the import as **unchecked**, without silently
+excluding valid media. Annotations-only mode explicitly omits decoding. These limits bound individual
+operations, not total application memory or all possible image codecs.
+
+In shared mode, assigned-project accounts need both project and import-folder grants. Such imports
+currently accept COCO; other source converters require an administrator. See [account setup](hardening.md).
+
 ![Preflight report](assets/screenshots/import-preflight.png)
 
 ## Supported sources

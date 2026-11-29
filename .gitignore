@@ -17,6 +17,8 @@ src/granum/service/static/
 src/granum/_build.json
 web/dist/
 web/node_modules/
+desktop/node_modules/
+desktop/.runtime/
 web/test-results/
 web/playwright-report/
 *.tsbuildinfo

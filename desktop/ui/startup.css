@@ -1,0 +1,28 @@
+:root { color-scheme: dark; font-family: "Segoe UI", system-ui, sans-serif; color: #edf4fc; background: #111925; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, summary:focus-visible { outline: 2px solid #8ce5cc; outline-offset: 4px; }
+.titlebar { height: 40px; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; background: #0d1420; border-bottom: 1px solid #293a50; -webkit-app-region: drag; }
+.titlebar > span { font-size: 10px; font-weight: 600; letter-spacing: 2px; color: #b3c6dc; }
+.titlebar > div { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.titlebar button { width: 48px; border: 0; background: transparent; color: #b3c6dc; font-size: 19px; }
+.titlebar button:hover { background: #253247; }
+.titlebar #close:hover { color: white; background: #b33d53; }
+main { min-height: calc(100vh - 40px); display: grid; place-items: center; padding: 40px; background: radial-gradient(ellipse at 50% 40%, #1b3342, #111925 68%); }
+.startup-card { width: min(520px, 100%); padding: 42px; background: #192738; border: 1px solid #3c536c; border-radius: 20px; box-shadow: 0 24px 80px #030c184d; }
+.startup-card > img { display: block; margin: 0 0 30px; }
+.eyebrow { font-size: 10px; letter-spacing: 1.8px; color: #8ce5cc; }
+h1 { font-weight: 500; font-size: 32px; line-height: 1.2; letter-spacing: -1px; margin: 14px 0; }
+p { color: #b4c7dc; line-height: 1.7; font-size: 14px; margin: 12px 0 28px; }
+#progress { height: 3px; overflow: hidden; border-radius: 3px; background: #33475f; margin: 32px 0; }
+#progress > span { display: block; height: 100%; width: 40%; background: #8ce5cc; animation: move 1.4s ease-in-out infinite alternate; }
+#retry { border: 1px solid #8ce5cc; background: #8ce5cc; color: #11362e; font-weight: 600; padding: 12px 18px; border-radius: 8px; margin: 8px 0 24px; }
+details { font-size: 12px; color: #b6c8dc; padding: 18px 0; border-top: 1px solid #3a4d65; }
+summary { cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; line-height: 1.7; max-height: 160px; overflow: auto; }
+#logs { border: 1px solid #4b6380; color: #cee2f9; background: #25384d; padding: 8px 12px; border-radius: 6px; }
+footer { border-top: 1px solid #3a4d65; padding-top: 20px; font-size: 11px; color: #a6bcd3; display: flex; justify-content: space-between; gap: 12px; }
+[hidden] { display: none !important; }
+@keyframes move { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { #progress > span { animation: none; } }

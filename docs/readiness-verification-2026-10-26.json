@@ -1,0 +1,405 @@
+{
+  "date": "2026-10-26",
+  "recorded_utc": "2026-10-26T08:20:08.153105+00:00",
+  "scope": "Source-workspace readiness milestone: project grants, bounded local job admission, automatic two-feature failure discovery, import resilience and a measured POC. Not a full-feature, production, customer-release or competitive-superiority qualification.",
+  "environment": {
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-38-generic-x86_64-with-glibc2.39",
+    "configuration": "XDG_CONFIG_HOME=/tmp/granum-resume/config; XDG_DATA_HOME=/tmp/granum-resume/data; XDG_STATE_HOME=/tmp/granum-resume/state",
+    "source_state": "Uncommitted workspace; no commit or release created."
+  },
+  "checks": [
+    {
+      "name": "Relevant backend regression",
+      "command": ".venv/bin/python -m pytest tests/test_config.py tests/test_url.py tests/test_table.py tests/test_run.py tests/test_metrics_join.py tests/test_persistence.py tests/test_formats.py tests/test_vision_formats.py tests/test_tasks.py tests/test_factories.py tests/test_edits.py tests/test_lineage.py tests/test_index.py tests/test_writers.py tests/test_durability.py tests/test_schemas.py tests/test_boxes.py tests/test_projects.py tests/test_import_resilience.py tests/test_preflight.py tests/test_discovery.py tests/test_failure_slices.py tests/test_project_access.py tests/test_job_capacity.py tests/test_service_shutdown.py tests/test_compute.py -k 'not test_generated_example_imports_and_does_not_use_up_a_plan and not _http and not test_compute_api_permissions_revision_and_source_boundaries' --junitxml=/tmp/granum-resume/readiness-regression.xml -q --disable-warnings --maxfail=3",
+      "status": "passed",
+      "tests": 366,
+      "passed": 365,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 1,
+      "evidence": {
+        "path": "data/qualification/readiness-2026-10-26-final/checks/backend.xml",
+        "sha256": "6b0c0263db0d63c9ef68803f0790f09778284fbaf518934d34e71010a046c5cd",
+        "bytes": 42474
+      },
+      "deselected": 3,
+      "skipped_reason": "Windows-path case skipped on Linux; Windows execution remains a separate gate."
+    },
+    {
+      "name": "Frontend source regression",
+      "directory": "web",
+      "command": "npm test -- --reporter=default --reporter=junit --outputFile.junit=/tmp/granum-resume/readiness-frontend.xml",
+      "status": "passed",
+      "tests": 242,
+      "passed": 242,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "evidence": {
+        "path": "data/qualification/readiness-2026-10-26-final/checks/frontend.xml",
+        "sha256": "1df624734086ebab4b255b471c9cb02adbe508db0235861572e74d69b2c4d17a",
+        "bytes": 51904
+      },
+      "test_files": 27
+    },
+    {
+      "name": "Lint",
+      "command": ".venv/bin/ruff check src tests hatch_build.py build_provenance.py tools/benchmark_workflows.py tools/release_manifest.py tools/desktop_runtime.py tools/smoke_package.py tools/approve_release.py tools/run_readiness_poc.py tools/render_readiness_poc.py tools/benchmark_discovery.py",
+      "status": "passed"
+    },
+    {
+      "name": "Frontend TypeScript and production build",
+      "directory": "web",
+      "command": "npm run build",
+      "status": "passed",
+      "evidence": {
+        "path": "src/granum/service/static/build-stamp.json",
+        "sha256": "45b20c7fedb81ba89d2b641e6e94f3504e9f71456772e082ecc067a591edefbd",
+        "bytes": 215
+      },
+      "limitation": "Existing main bundle remains about 1.64 MB minified; successful build is not a GUI launch."
+    },
+    {
+      "name": "Browser-test TypeScript",
+      "directory": "web",
+      "command": "npm run typecheck:e2e",
+      "status": "passed",
+      "limitation": "No browser test execution."
+    },
+    {
+      "name": "Diff whitespace",
+      "command": "git diff --check",
+      "status": "passed"
+    },
+    {
+      "name": "POC source identity",
+      "status": "passed",
+      "checked": "Every loaded backend source hash and runner hash still matches the final real-data POC report."
+    }
+  ],
+  "poc": {
+    "status": "passed",
+    "report": {
+      "path": "data/qualification/readiness-2026-10-26-final/report.json",
+      "sha256": "dfe8922e5c7b8afe49510e5141b4c4d8a77f56e45dfc00fb8720639b9eb25ed2",
+      "bytes": 24790
+    },
+    "brief": {
+      "path": "data/qualification/readiness-2026-10-26-final/brief/Granum-technical-POC.pdf",
+      "sha256": "ba4c2cf13173444882728263dcde0e31d5cfce04639fed73ec0e8522710eb6d6",
+      "bytes": 64121
+    },
+    "previews": [
+      {
+        "path": "data/qualification/readiness-2026-10-26-final/brief/page-1.png",
+        "sha256": "105e51d04d5ced428781f374cc5067a6474721e970ef6ad5d0aca89babc2c176",
+        "bytes": 175058
+      },
+      {
+        "path": "data/qualification/readiness-2026-10-26-final/brief/page-2.png",
+        "sha256": "5c0749f887eb2272b539a591ee85d9744688b5bfc774bc3a37c3a9b79f0d1603",
+        "bytes": 176124
+      },
+      {
+        "path": "data/qualification/readiness-2026-10-26-final/brief/page-3.png",
+        "sha256": "54d105e50494dfcb5f8937c9148867073ac1893bbdedc7c352ce4c2b617185ac",
+        "bytes": 189586
+      }
+    ],
+    "datasets": {
+      "coco-people-poc": {
+        "images": 1700,
+        "annotations": 5018,
+        "preflight_verdict": "pass",
+        "findings": [
+          {
+            "code": "images.unannotated",
+            "severity": "info",
+            "count": 340
+          },
+          {
+            "code": "annotations.tiny",
+            "severity": "info",
+            "count": 374
+          }
+        ],
+        "effects": {
+          "categories_removed": 0
+        },
+        "analysis": {
+          "source": "/home/siddharth/Granum-AI/data/qualification/readiness-2026-10-26-final/workspace/projects/coco-people-poc/datasets/images/tables/train",
+          "derived": "/home/siddharth/Granum-AI/data/qualification/readiness-2026-10-26-final/workspace/projects/coco-people-poc/datasets/images/tables/train_compute_plugin",
+          "rows": 1000,
+          "small_objects": 907,
+          "border_touches": 451,
+          "maximum_objects_in_one_image": 13,
+          "source_and_row_identity_unchanged": true
+        },
+        "source_files_unchanged": true
+      },
+      "crowded-aerial-poc": {
+        "images": 110,
+        "annotations": 5538,
+        "preflight_verdict": "warn",
+        "findings": [
+          {
+            "code": "categories.duplicate_name",
+            "severity": "warn",
+            "count": 2
+          },
+          {
+            "code": "categories.unused",
+            "severity": "info",
+            "count": 1
+          },
+          {
+            "code": "categories.ignore_region",
+            "severity": "warn",
+            "count": 178
+          },
+          {
+            "code": "categories.catch_all",
+            "severity": "info",
+            "count": 17
+          },
+          {
+            "code": "annotations.tiny",
+            "severity": "info",
+            "count": 552
+          }
+        ],
+        "effects": {
+          "categories_removed": 0
+        },
+        "analysis": {
+          "source": "/home/siddharth/Granum-AI/data/qualification/readiness-2026-10-26-final/workspace/projects/crowded-aerial-poc/datasets/images/tables/train",
+          "derived": "/home/siddharth/Granum-AI/data/qualification/readiness-2026-10-26-final/workspace/projects/crowded-aerial-poc/datasets/images/tables/train_compute_plugin",
+          "rows": 80,
+          "small_objects": 1715,
+          "border_touches": 143,
+          "maximum_objects_in_one_image": 181,
+          "source_and_row_identity_unchanged": true
+        },
+        "source_files_unchanged": true
+      }
+    },
+    "totals": {
+      "real_images": 1810,
+      "annotations": 10556,
+      "split_roundtrips": 5,
+      "fault_exercises": 6
+    },
+    "fault_cases": [
+      {
+        "case": "non-object-annotation",
+        "outcome": "refused before publication",
+        "source_preserved": true
+      },
+      {
+        "case": "ambiguous-category",
+        "outcome": "refused before publication",
+        "source_preserved": true
+      },
+      {
+        "case": "invalid-dimensions",
+        "outcome": "refused before publication",
+        "source_preserved": true
+      },
+      {
+        "case": "invalid-id",
+        "outcome": "refused before publication",
+        "source_preserved": true
+      },
+      {
+        "case": "corrupt-and-missing-media",
+        "outcome": "both reported with explicit repair choices",
+        "source_preserved": true
+      },
+      {
+        "case": "cancellation",
+        "outcome": "stopped before publication",
+        "source_preserved": true
+      }
+    ],
+    "workflow": "Full first-frame decode, import, actual isolated-plugin annotation analysis, immutable controlled weight edit/reopen, COCO export/reimport and direct summary/gallery handlers. Source annotations preserved.",
+    "discovery": {
+      "recorded_predictions": 500,
+      "discovery_samples": 250,
+      "confirmation_samples": 250,
+      "searched_conditions": 39,
+      "frozen_candidates": 6,
+      "supported_overlapping_conditions": 5,
+      "withheld_conditions": 1,
+      "evidence": {
+        "path": "data/qualification/readiness-2026-10-26-final/discovery-evidence.json",
+        "sha256": "4286615069f1fce56cf1e536d0c115303e6a0e80a3f560e95cea926041d146f6",
+        "bytes": 6258
+      },
+      "qualification": "Fresh analysis of previously recorded model predictions. No fresh inference, training or final model-selection test. Statistical independence beyond unique media has not been verified."
+    },
+    "prior_training": {
+      "paired_seeds": 3,
+      "mean_ap_delta": -0.026580159940066145,
+      "qualification": "Previous selection recipe regressed by 2.66 mean AP points; no fresh model training or improvement claim in this milestone."
+    }
+  },
+  "synthetic_scale": {
+    "report": {
+      "path": "data/qualification/discovery-scale-2026-10-26-verified/report.json",
+      "sha256": "095e7f49e3aa1acee9f4d11fd3418fc8a62952c493a81146bcee045138cdc0ca",
+      "bytes": 2828
+    },
+    "rows": 100000,
+    "wall_seconds": 2.345,
+    "sampled_peak_process_tree_rss_bytes": 333484032,
+    "conditions_searched": 120,
+    "review_groups": 1,
+    "over_limit_refusal": "Choose a dataset table with 1–100,000 rows",
+    "memory_scope": "Sum of parent/child RSS sampled every 50 ms during analysis; includes host source materialization; shared pages can be double-counted.",
+    "limitations": "One local run. Does not qualify concurrent users, arbitrary data shapes, HTTP, desktop rendering or remote workers."
+  },
+  "not_qualified": [
+    {
+      "area": "HTTP access controls and browser workflow",
+      "reason": "This session blocks socket operation; three HTTP tests were deselected. Direct handler and policy tests do not substitute for middleware/transport checks."
+    },
+    {
+      "area": "Actual Electron launch; fresh Linux/Windows install, upgrade, recovery and uninstall",
+      "reason": "GUI execution is blocked in this restricted session. Existing installers are stale relative to these source changes."
+    },
+    {
+      "area": "SSO, remote/distributed queue, video, point clouds and retrieval",
+      "reason": "Product gaps remain tracked in docs/feature-coverage.json."
+    },
+    {
+      "area": "Arbitrary dataset/task/scale support",
+      "reason": "Qualification is bounded by formats, schemas, dimensions, row counts and workloads."
+    },
+    {
+      "area": "Higher model accuracy or faster human review",
+      "reason": "No new paired training or independent reviewer study; previous mean AP regression remains disclosed."
+    },
+    {
+      "area": "Signing, published distribution and customers",
+      "reason": "No release or outreach occurred. A scoped pilot and platform checks are prerequisites for a customer offer."
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/ci.yml": "7acde92f722571ec5be0236248c1e676173a28707497004501b70ebe8099fb1e",
+    "src/granum/_logging.py": "59e4c48bc29475f9da4e9f4c2cd109923723ebf9f4fcd4f90d093a40092b4af9",
+    "src/granum/cli/main.py": "0e641c956c0dd3545eacd63d242e7f79633fa264d75a3ff507c64ee11b83073b",
+    "src/granum/compute/__init__.py": "c2a21aff0637ea558bd341f1679c18b309f2191e7d70c37b3c2228795daa79df",
+    "src/granum/compute/contracts.py": "dd9b9e2ffcca348c9a098c8442c885f38b363ecd6a5bfd18683aa7b5501afad4",
+    "src/granum/compute/manager.py": "3a0e6c72a257426d3186187efea665537e8d45e9ca33eb886668fe00a5816ef6",
+    "src/granum/compute/sdk_wheel.py": "cdfca6df8704801d17db01e8af4e9fb9328d22d7e8aa8eb19b3447dfc9e42ba6",
+    "src/granum/core/__init__.py": "0d1271d1abf7263506536beb2a6097a75b80a9e9d5321e1867d074429995479c",
+    "src/granum/core/access.py": "fc19d51ce460e9c61796e065a467438910dcdbcaa73c6e06a6e344d9302b7a4a",
+    "src/granum/core/appdirs.py": "ddc2fc45ea2d2660cd523c256b982a3ce54c60594a05d7f2e05d94698ede04ad",
+    "src/granum/core/config.py": "5d35240fac13c818d3b92376419492b990f9def0b4e484cc7a9026ccc8261995",
+    "src/granum/core/curation.py": "2268d71c104e19adbbd8f171ff013f551c051e86fc9efa6976fbd3a94c00fa74",
+    "src/granum/core/datatypes/__init__.py": "101b8c1376221b485040ef13ed72806b6c5bc5add8458865e3a6db8df46cb1c3",
+    "src/granum/core/datatypes/bounding_boxes.py": "ca415de9fe9385bc4b0463c9b078f17ba4248ac304d0dcd59a92ab215539c52f",
+    "src/granum/core/fields.py": "39a99e7bc813fb88cac4212dd4e272c850f40648ce279292b4a8bc96d2c03b66",
+    "src/granum/core/index.py": "b3acd9ed8ff09cae7751b9de320772d6838719cf1aa6be9f30a440936621e1d0",
+    "src/granum/core/layout.py": "42066bddf5a0e5e217d074fbd7f53426d4c24b9af596273bc7e0f4b8e15ce26d",
+    "src/granum/core/objects/__init__.py": "8334e8b10d5d6f49fe0bb2e6e74bae527ea0ea0e1125f1d8b35b76ad58b231bc",
+    "src/granum/core/objects/base.py": "6737177227738d80156c03da2faaefae7d22019e647c16d085f4892a9b9a4090",
+    "src/granum/core/objects/run.py": "689d4ca49ced5875377a9212aea153a6e722e7cafb57472c6fc72c29d00ce644",
+    "src/granum/core/objects/table.py": "bc2512c268db5fac55631797aa79a689bd6aa0e92614e265717f02341f7c59ac",
+    "src/granum/core/prelabel.py": "0845e5d5168c966c3b1654708428f4471fcba1e0566c420c30baaaecaf2abd11",
+    "src/granum/core/qa.py": "13a2cc2e2d112dc73808101d7b1fb77df243754547cdc898e2e9eaaa1ae3795e",
+    "src/granum/core/reviews.py": "793903cd405d05ffb62f825a4208b9ecab2e14ea1ebcb25aef713bb24810e554",
+    "src/granum/core/schemas/__init__.py": "de3484effd9e71f5ba19d1398c1c2aede46a13c51f70c6416719801e2129ab20",
+    "src/granum/core/schemas/geometry.py": "f5ba9853b4735d44fbbe3a1f317235b3f2a8c5fcbbe2c2d625885947265fc9f3",
+    "src/granum/core/storage/__init__.py": "b788294734b37005610d952f3820f2320ddc761c382905f3f37a061c52489962",
+    "src/granum/core/url.py": "3921c12a78354914f98019ba2b021dd9065c94c69b552437a5d40c204071fdaa",
+    "src/granum/errors.py": "3be2b70232f76e27ebff226ed00abe92c27fba6f8c78bae8a4766b75761b329b",
+    "src/granum/formats/__init__.py": "1087afb7b423cfffeb901d97ce75228b1630c26b3f11066749718fc295f0baa7",
+    "src/granum/formats/_common.py": "e7003881e07b5c97cb081a13813dc8e7c33e6a89afc69656d18f2585357b808f",
+    "src/granum/formats/coco.py": "670e5a3490c20e2bfb159ae2ba6a9d84c79b48694f2ca1150f0ad8a3b5cf377e",
+    "src/granum/formats/coco_contract.py": "0cd039b0dcdee173ee62934856768e38ca1e0e37515f966b8a37923f706ef19b",
+    "src/granum/formats/semantic.py": "0eedca69eb59923ec12211958ec68f93eac22aa65d99889a957c8a4fe63b9ad9",
+    "src/granum/formats/vision.py": "aa6788c4b06cf469fe3ec751eb614bbccf8c982482867f80fd6626be2a9bb331",
+    "src/granum/formats/yolo.py": "1cb43e52c2c79ecfcc88cd6816e439b2185caf069e10ddfd281b728a4a9806a8",
+    "src/granum/importing/__init__.py": "0c26739cfc3a390d2c488462fa4c18f03c236695c547caf29d08fed0609bd8e3",
+    "src/granum/importing/apply.py": "6b112ace4ffa7d78fb5025c2bafbbc0ab5dc910a19a290766ebc1cba3e5d39db",
+    "src/granum/importing/example.py": "e5725fcb9a026fd06da3690e530fcadd0990791e3e39daf69cca0a7c23957891",
+    "src/granum/importing/library.py": "a8b1ceed00c077c81e994ae61ceded0d612aa55903ba431dada46db36e56cd98",
+    "src/granum/importing/preflight.py": "db7b206bc60e83ddeab2232ff1b3c3f12fd62b4a722853180060f582a8e16ebe",
+    "src/granum/importing/tasks.py": "efb5a554922321fd203f38ecc1321bbcddcdbe4ef0dfd3979914f0ddf0e126ac",
+    "src/granum/integration/__init__.py": "7b21ae19d8d6837f4b792211f225b674abbc497c6369ec4257de94a01e6131aa",
+    "src/granum/integration/sam.py": "d46dab9aebb828e4e66757198b566d8ced8ccff2f358bfe6125c7dc9f33df2b9",
+    "src/granum/licensing/__init__.py": "e04950ccc01586dca6ab2aca75c560fecb2b8c3a23b40721bdb59e8a94493d0b",
+    "src/granum/licensing/keys.py": "c528aecc72c627f22772c9cfc795e485f2d7425b86ccee5c5ccccd8547640886",
+    "src/granum/licensing/machine.py": "12d0f4da9c315df587a576e81f96d8feb69f1072acd65f7454bb9e0171e22b32",
+    "src/granum/licensing/manager.py": "6184f061755fe41a375b94be4e8b0b4ecc20df88c7e2c92e8436c71469d34de4",
+    "src/granum/licensing/token.py": "93d78dc5df217e87061b2af2a586107309e80cd9bd51dc63fcecc140406fa3e1",
+    "src/granum/metrics/__init__.py": "5cd60725dbb8b89e521e6cb4d0262dcc86637118bc493efbd667e1d120d1fc68",
+    "src/granum/metrics/aggregators.py": "bc1e1fffe484d120ae23b254750575f277cc2f9ecf686c258c53e038800ac4a9",
+    "src/granum/metrics/collect.py": "ca490ad0f29555e48b04e586e928430ca9fd1bd0a2ed602e1ba35b79ebc45a64",
+    "src/granum/metrics/collectors.py": "9d3425c336f687955d9b3325abc91a250573aa82915af4d359d7574da8125c02",
+    "src/granum/metrics/detection.py": "736f5da470c6d31563efac648ee114a074b17906718a0af0b81bb58fa1063410",
+    "src/granum/metrics/dynamics.py": "a091c23c139f00793e8e2990dc79389832cb95a56664e9cd4ef6faf4857bd27d",
+    "src/granum/metrics/findings.py": "c59fae8f321f2b10dbf254a4b69e49aa32cb3f6b8dc0db425993baf2d9b7ec6d",
+    "src/granum/metrics/predictor.py": "27c0022fe84d0603399eab9b639489e35d1c817bffc8f1f7ea73f0317e8f0747",
+    "src/granum/metrics/semantic.py": "ebb2ce9c990d8f9902d1042dc9fe4f94ff8a6e230f32728eed36c5edc7500f79",
+    "src/granum/metrics/vision.py": "4e011c5dad90dea9442e05dd33b59a0ff561dbc6b197fe415d5f1601fb32bf94",
+    "src/granum/processes.py": "3c7a9a400ede5b68b9bc8f4aaf8001e56a30e57ae37dc0690791e3daef14b07c",
+    "src/granum/reduction.py": "711af94a06f1f7f4132bfaddcc0a320b656925618a71699c8ae0bed30db8ca70",
+    "src/granum/samplers.py": "490c7573448c69faba9fcdfaf4b08fbb362dcb5d7d2182727277c48cef97c1fe",
+    "src/granum/schemas.py": "198845c866561fdbd57c68bee37ac2fd97ec4fe861b1dd72957a30bd640eaf5d",
+    "src/granum/service/__init__.py": "ed3a56c103f9171c607d1549201ca0056704eb50b3902de5cab5863fd7ca2d22",
+    "src/granum/service/analysis.py": "7b911926fb7703e28fcb5ca4bc44425f937e1d6e2c0aa534d4f4bbe05c37cfdd",
+    "src/granum/service/app.py": "726e244b68b10e2f8dd5e2f34b0d02cd4875cc0f2793115fda30747ba096ed46",
+    "src/granum/service/auth.py": "9d0c727856fb479abfad89a59ed1850e1b1a7b0b57feea127cd42aef89aa8814",
+    "src/granum/service/cache.py": "eaadc52a93be7d95664c00a0aa7dd861396785ed0a9b1c816037800f2a9ed238",
+    "src/granum/service/compute.py": "1513603a5c82a2b9841ccae4d203020af69c44fa4ea341254f5eeefc3435b113",
+    "src/granum/service/jobs.py": "0192c3fdaaa3074c7742da1e7079a73757582f233780d1179472b7b42f7253f8",
+    "src/granum/service/limits.py": "683d18ab3fb9e1c09bce9a0fa4e4909248d749aaa455ba16ac27c02439c65456",
+    "src/granum/service/scoped_index.py": "97c2eea1aa03cc9a5b0f853c547844d8d4edbe9825d391e958603188330ac3af",
+    "src/granum/service/segmentation.py": "5eba3d76905306418aec892fb05539c2e8ac4b5aeffce01299efb0f4c1f25390",
+    "src/granum/service/thumbnails.py": "ce6408d1bdcf258faa5861244ce1b42d5bf85fadb867c98a69ffdc69a2bbbb2c",
+    "src/granum/service/trainers.py": "e255f2dfa088004685f563555395af2345dc961e2cb6d64e21efaff885445825",
+    "src/granum/writers.py": "072ee6945e5f66f0e18709e1a9061d09476778b97fd0656b8958dd8db51ee172",
+    "src/granum_compute_sdk/__init__.py": "fdf2475544d94089c1b4564eb9ab3c89d4bb3a5b589276945704e74ef51cfdbe",
+    "src/granum_compute_sdk/discovery.py": "690281bd7fa1cc1ca015b0f1cd4b1c14b6acc2363b21f84be2bf643e32d7cbf5",
+    "tests/test_boxes.py": "05076c80859141d1fd0008c912fc56b4f7d3af35a24074865017e4072a3cb7cd",
+    "tests/test_compute.py": "442610e540be33f416c030e4eaa22cc33b2de063643fddde72ab7169e08d4904",
+    "tests/test_config.py": "e2417c021f66761a4018d24892192529fc63577bc99a077b881f95fe95caf0df",
+    "tests/test_discovery.py": "590cffcc99becd6ca40a25457a181ea8f0176a5c694124e079d8321421239165",
+    "tests/test_durability.py": "a229544b258de2860d762c44614faa625d2ddab05bc171f27d314388374c3aa9",
+    "tests/test_edits.py": "af98564d9ecfd994a7d977bdc1438d805c3df87f7bd34f2c80d9d5fffef053d6",
+    "tests/test_factories.py": "5b3cabf3c733f41d25ba55b77aecf207523f01bd105d8b1527b2a696f560f9bf",
+    "tests/test_failure_slices.py": "f703c8b9409611346e07afe7cf5291a7da8fbde54f5984e2aa81e5a59b1d4471",
+    "tests/test_formats.py": "d32909e9cd41ec843e559ac2dec9e9af571596ae88b448427d4c4e42f30bb83a",
+    "tests/test_import_resilience.py": "4df69ef413ba4297075754a03fe55405a9f996a551ddaeeffbe1474868739b88",
+    "tests/test_index.py": "bba1e1c4cfde5d3b91c1585bf088b59fbf6c3395e65181e63e75f87c34feeb9e",
+    "tests/test_job_capacity.py": "7e7406e2b9c987a978d00396ce53599f28e1deeba38eefc64f3f7eb3327bb8a3",
+    "tests/test_lineage.py": "9971cc3e1d2425fd45288092abfff1e657cd9cf0bda2cb2b4ed069c433ea77dc",
+    "tests/test_metrics_join.py": "c38f8392c80fe9ad759bbfcf87c945400cbb30a25132cbc2841eb18a998edb37",
+    "tests/test_persistence.py": "fe2efbc0a677d8b99aad23ce4581da93910cd1a51d3a6315ae905652c0db7980",
+    "tests/test_preflight.py": "b3649bb4f246b9841ff042f3a655883729fb5eb9666df737ca6aeaf7a7a06128",
+    "tests/test_project_access.py": "b7b3ac0e83341cc2e090a11a3f867e76d575f2b96add6f6ac69cc4a095d84ab4",
+    "tests/test_projects.py": "f3eb7d0d3e6e966727681fe21e1dcc737c9740d8e07feb9e17cc9cdaaf631c2e",
+    "tests/test_run.py": "e6d2c3a41d159738608e3ba26f5cacd094c56b57ecf87620d0ab113271678127",
+    "tests/test_schemas.py": "b76f906e5cff9c9cbc190a29de2a1ca4e172386b5a9daeb47a7784d584d4f08b",
+    "tests/test_service_shutdown.py": "a6a8e956e677130ed4019fb18ff0bde9514d7ff7f4f1f6742f43f2d0c7609e0a",
+    "tests/test_table.py": "e9946b6269da0c683b91589669da72331cef925b12156ba2a33f5de3e96bf93d",
+    "tests/test_tasks.py": "7b85793eca49d1a19dbd21d2506e52f824f600c0e78184d2b9945312fa709798",
+    "tests/test_url.py": "dd8bf3460d2b79807826f2390af25edd0a45be22c8a57d83ea67edcb385fb613",
+    "tests/test_vision_formats.py": "8516dba3b00383942d6f7a57846205301efd5acda8e9d8327b5e485b2f4b9e59",
+    "tests/test_writers.py": "eb8d56a808a15ecf9daceb692d75018624ad1032d5a4e69582c3283b3204e501",
+    "tools/benchmark_discovery.py": "b9261a71c514aa16b65b04d22def3b23b5dcfefa6bfb3315d952458307e054b5",
+    "tools/render_readiness_poc.py": "7cc53f69c95f9449a3cc4b53935644d71480568fec6ebf016308e0afccd46baa",
+    "tools/run_readiness_poc.py": "f5a1ba5a4a3dd964faad6373597025de610c47ca8a2055b517709e637d9d1e14",
+    "web/src/App.tsx": "f855cd0680383c0aeae34481702750f6d21645aeeaf03938e9df9d3dbcec8966",
+    "web/src/compute/ComputeSummary.test.tsx": "9e78a7d09b469e0a6ebcacf17c3bf1089ecfdb9db6191672d8a466b7141a0fff",
+    "web/src/compute/ComputeSummary.tsx": "9b89e127b9cfaf67f0b47e108436b477b6e4249dfbc55cf8268847ed2733aead",
+    "web/src/importing/ImportPage.tsx": "4c481f932f5101d62536d867d3e968566b7350f4917de80c09ff1800c57715c7",
+    "web/src/importing/SourcePicker.test.tsx": "16622a36841b2d680595ea9dc3b253a40b36e8884ceafc77b91f0ea8cc0b155e",
+    "web/src/importing/SourcePicker.tsx": "9bd0c436a5baf25133676261773d3979dc9851d0858c52dbeb58f632d9315669"
+  },
+  "guide": "docs/readiness-poc.md",
+  "feature_inventory": "docs/feature-coverage.json"
+}

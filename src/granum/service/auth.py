@@ -1,4 +1,4 @@
-"""Explicit, single-workspace shared access. Not SSO or per-project multi-tenancy.
+"""Authenticated shared access with optional explicit project grants.
 
 HTTP Basic is used only over TLS (including a trusted loopback TLS proxy). Browsers
 authenticate images and API calls alike; no passwords or bearer tokens enter JS storage.
@@ -30,13 +30,16 @@ READ_POSTS = {"/api/images/boxes", "/api/augment/examples"}
 ANNOTATE = {"/api/table/commit", "/api/qa/comment", "/api/tags", "/api/views", "/api/qa/release"}
 REVIEW = {"/api/qa/status", "/api/qa/ship", "/api/qa/approve", "/api/reviews", "/api/qa/isolate",
           "/api/qa/return", "/api/datasets/remove", "/api/datasets/restore", "/api/training",
-          "/api/findings/screen", "/api/datasets/prelabel", "/api/embeddings", "/api/datasets/export", "/api/analysis/project", "/api/annotations/segment"}
+          "/api/findings/screen", "/api/datasets/prelabel", "/api/embeddings", "/api/datasets/export", "/api/analysis/project", "/api/annotations/segment", "/api/compute/run",
+          "/api/import/preflight", "/api/import/commit", "/api/library/pull"}
 
 
 @dataclass(frozen=True)
 class Principal:
     name: str
     role: str
+    projects: frozenset[str] | None = None
+    data_roots: tuple[str, ...] = ()
 
 
 principal: ContextVar[Principal | None] = ContextVar("granum_principal", default=None)
@@ -76,7 +79,7 @@ def _verify(password: str, encoded: str) -> bool:
 
 
 class SharedAccess:
-    def __init__(self, users: dict[str, dict[str, str]]) -> None:
+    def __init__(self, users: dict[str, dict[str, Any]]) -> None:
         if not isinstance(users, dict) or any(not isinstance(u, dict) for u in users.values()):
             raise ValueError("the access registry must contain a users object")
         if not users or not any(u.get("role") == "admin" for u in users.values()):
@@ -86,6 +89,17 @@ class SharedAccess:
                 raise ValueError("invalid shared-access user or role")
             if not re.fullmatch(r"scrypt\$[a-f0-9]{32}\$[a-f0-9]{64}", user.get("password_hash", "")):
                 raise ValueError("invalid password hash; use granum access add-user")
+            from granum.core.layout import sanitize
+
+            projects = user.get("projects")
+            if projects is not None and (not isinstance(projects, list) or len(projects) > 256
+                    or any(not isinstance(p, str) or not p or sanitize(p) != p for p in projects)):
+                raise ValueError("projects must be a list of exact, canonical project names, or null for workspace-wide access")
+            if user["role"] == "admin" and projects is not None:
+                raise ValueError("administrators manage the entire workspace; use a non-admin role for project-scoped access")
+            roots = user.get("data_roots", [])
+            if not isinstance(roots, list) or any(not isinstance(r, str) or not Path(r).is_absolute() for r in roots):
+                raise ValueError("data_roots must contain absolute local paths")
         self.users = {name: dict(user) for name, user in users.items()}
         # Authentication runs in worker threads. Serialize uncached password checks to bound
         # scrypt memory and make rate-limit/cache updates atomic; cached requests are cheap.
@@ -141,7 +155,7 @@ class SharedAccess:
             if header:
                 attempts.append(now)
             raise HTTPException(401, "Authentication required.", headers={"WWW-Authenticate": 'Basic realm="Granum workspace", charset="UTF-8"'})
-        actor = Principal(name, user["role"])
+        actor = Principal(name, user["role"], None if user.get("projects") is None else frozenset(user["projects"]), tuple(user.get("data_roots", [])))
         self._cache[key] = (now, actor)
         if len(self._cache) > 256:
             self._cache.popitem(last=False)

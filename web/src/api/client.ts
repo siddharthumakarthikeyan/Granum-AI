@@ -9,6 +9,7 @@ import type { AugmentExample, AugmentRecipe, LicenceStatus,
   ModelOptions, ObjectEntry, PreflightReport, PrelabelResult, TagOverview, ProjectCard, ProjectSummary, CommitResult, RowPage, RunMetadata, SavedView, ScreeningOptions, SimilarImages, TableMetadata,
 } from "./types";
 import type { CommitPayload } from "../store/editing";
+import type { ComputeCatalogue, ComputeRequest, ComputeResult } from "../compute/types";
 
 export class ServiceError extends Error {
   constructor(message: string, readonly status: number) {
@@ -107,9 +108,15 @@ async function requestMethod<T>(method: string, path: string, params?: Record<st
 }
 
 export const api = {
+  computeCatalogue: (refresh = false) => request<ComputeCatalogue>("/api/compute", { refresh: String(refresh) }),
+  computeJobs: () => request<Job<ComputeResult>[]>("/api/compute/jobs"),
+  installCompute: (plugin: string, revision: string) => request<Job<ComputeResult>>("/api/compute/install", undefined, { plugin, revision }),
+  uninstallCompute: (plugin: string) => request<Job<ComputeResult>>("/api/compute/uninstall", undefined, { plugin }),
+  checkCompute: (plugin: string) => request<Job<ComputeResult>>("/api/compute/check", undefined, { plugin }),
+  runCompute: (payload: ComputeRequest) => request<Job<ComputeResult>>("/api/compute/run", undefined, payload),
   compareVision: (baseline: string, candidate: string, split?: string) => request<import("../compare/VisionComparison").VisionReport>("/api/runs/compare-vision", { baseline, candidate, ...(split ? { split } : {}) }),
   health: () => request<Health>("/api/health"),
-  access: () => request<{ mode: "local" | "shared"; name: string | null; role: string; scope: string; attribution: string; audit_available?: boolean }>("/api/access"),
+  access: () => request<{ mode: "local" | "shared"; name: string | null; role: string; scope: string; projects: string[] | null; attribution: string; audit_available?: boolean }>("/api/access"),
   approveRelease: (project: string, dataset: string, release_id: string) =>
     request<{ release: Release }>("/api/qa/approve", undefined, { project, dataset, release_id }),
 

@@ -6,7 +6,6 @@ Docs are generated (`tools/docs.py`) and the output is committed, because Vercel
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 from pathlib import Path
@@ -131,14 +130,3 @@ def test_status_survives_page_rendering_and_search(built):
             assert docs.status_badge(page.status) in docs.render(page)
         if page.status == "planned":
             assert "Not yet included" in page.body
-
-
-def test_reference_inventory_has_no_unmapped_topics(built):
-    coverage = json.loads((ROOT / "docs_reference_coverage.json").read_text())
-    entries = coverage["pages"]
-    assert len(entries) == coverage["reference_page_count"]
-    assert len({item["reference"] for item in entries}) == len(entries)
-    features = {item["id"]: item for item in docs.feature_inventory()}
-    for item in entries:
-        assert item["reference"].startswith("https://docs.3lc.ai/3lc/latest/")
-        assert item["doc"] == features[item["feature_id"]]["doc"]

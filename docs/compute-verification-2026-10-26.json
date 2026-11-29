@@ -1,0 +1,33 @@
+{
+  "date": "2026-10-26",
+  "scope": "Compute dashboard, local plugin lifecycle, failure-slice analysis and dataset-health corrections in the source workspace. This is not release qualification or a claim of full competitor parity.",
+  "environment": {"os": "Linux x86_64", "python": "3.12.3"},
+  "checks": [
+    {"command": ".venv/bin/python -m pytest tests/test_compute.py tests/test_failure_slices.py tests/test_health.py tests/test_formats.py tests/test_vision_formats.py tests/test_preflight.py -k 'not api_permissions and not generated_example'", "status": "passed", "passed": 112, "deselected": 2},
+    {"command": ".venv/bin/python -m pytest tests/test_training_tasks.py", "status": "passed", "passed": 5, "scope": "Includes real CPU ResNet18 classification and LR-ASPP MobileNetV3 semantic training, one epoch on synthetic images, checkpoint rescoring and test-split identity. Does not measure production accuracy."},
+    {"command": ".venv/bin/python -m pytest tests/test_failure_slices.py tests/test_compute.py -k 'not api_permissions'", "status": "passed", "passed": 63, "deselected": 1, "scope": "Final rerun after adding categorical class-name display and its regression test; overlaps the first run."},
+    {"command": "npm run test -- src/compute", "directory": "web", "status": "passed", "passed": 226, "files": 23, "scope": "The npm script runs the full frontend source suite."},
+    {"command": "npm run build", "directory": "web", "status": "passed", "note": "Production bundle built; existing large-chunk warning remains."},
+    {"command": "npm run typecheck:e2e", "directory": "web", "status": "passed"},
+    {"command": ".venv/bin/python -m ruff check <changed Python sources and tests>", "status": "passed"},
+    {"command": "git diff --check", "status": "passed"}
+  ],
+  "verified_behaviors": [
+    "Real offline install, health check, execution and uninstall in dedicated pip-free Python environments, including an external example wheel.",
+    "Import COCO, run annotation analysis, edit a derived version, export and reimport while preserving source files and geometry.",
+    "Wrong sample IDs, malformed output, checksum failures, stale revisions, corrupt caches and resource-budget violations are refused.",
+    "Cancellation stops a POSIX worker that ignores SIGTERM; late cancellation does not hide an already published result.",
+    "Terminal job history restores after restart; unfinished jobs are marked interrupted without replay.",
+    "Direct service handlers check source paths, revisions, role policy and budgets; an index-refresh failure retains the published result link.",
+    "Failure-slice analysis flags a clear planted difference, withholds tiny/equal/unsupported groups, preserves identity and matches a Wilson numerical reference.",
+    "Frontend forms handle stale responses, reload, cancellation, permissions, invalid parameters and persistent operation errors."
+  ],
+  "not_qualified": [
+    {"area": "HTTP middleware integration", "reason": "FastAPI TestClient hangs because this session blocks local socket sends with EPERM; both a compute test and an existing access test reproduced the environment limitation."},
+    {"area": "Live browser workflow and visual inspection", "reason": "Chromium launch fails under this sandbox's socket restrictions. web/e2e/compute.spec.ts is written and typechecked but has not executed."},
+    {"area": "Fresh Linux/Windows installers and release artifacts", "reason": "Changes are in a dirty source workspace, not a newly qualified release."},
+    {"area": "Public website documentation update", "reason": "The documentation generator needs the unavailable Markdown package. Public documentation changes were deferred; repository usage docs were updated."},
+    {"area": "Universal dataset capacity or market leadership", "reason": "Coverage is bounded by supported schemas, tasks and operation-specific limits; no head-to-head superiority benchmark was run."}
+  ],
+  "quality_targets": "docs/product-quality.md"
+}

@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-07",
+  "status": "Exploratory overall improvement with material size-specific regression and compute cost.",
+  "intervention": "Keep pretrained weights; change inference input from 640 to validation-selected 960.",
+  "finding_to_action": {
+    "finding": "Small-person performance is weak at baseline; higher resolution is a testable intervention.",
+    "action": "Evaluate 640, 960 and 1280 on validation; freeze maximum overall AP choice before test inference.",
+    "decision": "960 selected. 1280 improves validation small-person AP but worsens overall AP, so it was rejected."
+  },
+  "metrics": {
+    "AP": {
+      "before_points": 54.575781362769106,
+      "after_points": 56.53633510850692,
+      "delta_points": 1.960553745737812
+    },
+    "AP_small": {
+      "before_points": 29.761636310328182,
+      "after_points": 38.65819560398167,
+      "delta_points": 8.896559293653485
+    },
+    "AP_medium": {
+      "before_points": 61.565389788240765,
+      "after_points": 65.11678200460288,
+      "delta_points": 3.5513922163621174
+    },
+    "AP_large": {
+      "before_points": 79.26235134826574,
+      "after_points": 71.71896406170038,
+      "delta_points": -7.543387286565363
+    }
+  },
+  "median_inference_time_ratio": 2.0492613987069848,
+  "timing_note": "Use repeated warmed timing.json, not noisy one-pass timing in report.json. Shared GPU timing is descriptive.",
+  "limitations": [
+    "COCO pretrained model; validation data overlaps its pretraining dataset.",
+    "The historical test was examined in previous experiments and failure discovery; this is not a fresh holdout.",
+    "No customer-domain, training or data-curation improvement claim.",
+    "Single deterministic inference run; no confidence interval or repeated timing measurement.",
+    "Shared laptop timings are descriptive; higher resolution has a different compute budget."
+  ],
+  "pilot_gate": "Agree on target slices and acceptable regressions/latency; confirm frozen change on fresh customer-domain images before deployment or customer accuracy claims.",
+  "next_training_experiment": "Establish a stable fine-tuning baseline first; then compare uniform and reviewed data with matched model, optimizer, epochs, data budget and paired seeds. Use validation for recipe choice and a fresh final holdout. No training gain demonstrated here.",
+  "previous_result": "The earlier error-guided training recipe regressed by 2.658 AP points on average; that negative result remains valid.",
+  "artifacts": "data/qualification/resolution-2026-11-07",
+  "checks": [
+    "2 selection-policy tests passed",
+    "Ruff passed for new runner and tests",
+    "Source image hashes verified before inference",
+    "Source annotation and weight hashes verified unchanged",
+    "Decision saved before test inference"
+  ],
+  "sha256": {
+    "data/qualification/resolution-2026-11-07/protocol.json": "2c71b3d31c80287a1f79635cebdd5ae68d4e908e1bae63b2287ed83e6e593329",
+    "data/qualification/resolution-2026-11-07/frozen-decision.json": "d02834db70835d5bd235aae3244b334cc20d18563374e3462a30fd813eb9cbad",
+    "data/qualification/resolution-2026-11-07/report.json": "be3bd75c79031a686df79a30cd7093751d75fcc0d06a18b0d9a30d7949d3aa69",
+    "data/qualification/resolution-2026-11-07/timing.json": "fcad99ab3641f95ae17f73f86c07fc3cf9f5effbbd880402284dd8f46ec73b29",
+    "tools/qualify_resolution.py": "0144efc65fe09c8e9dac48cb7f12cb9bdb23a195fcd6778f48486c014e20945e",
+    "tests/test_resolution_qualification.py": "b20d88a0e6f7569a4db95a94a90b730eea207015d9826e796a2e12924f81e577"
+  },
+  "technical_reference": "https://docs.ultralytics.com/modes/predict/"
+}

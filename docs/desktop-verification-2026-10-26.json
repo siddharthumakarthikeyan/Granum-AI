@@ -1,0 +1,25 @@
+{
+  "date": "2026-10-26",
+  "scope": "Electron migration, dashboard changes, native bridge, CLI retention and desktop packaging source. Not a released installer or visual qualification.",
+  "checks": [
+    {"command": "npm run test", "directory": "web", "status": "passed", "tests": 238, "files": 27},
+    {"command": "npm run build", "directory": "web", "status": "passed", "note": "Application TypeScript check and production bundle; existing large-chunk warning remains."},
+    {"command": "npm run typecheck:e2e", "directory": "web", "status": "passed"},
+    {"command": ".venv/bin/python -m pytest tests/test_desktop.py tests/test_desktop_runtime.py tests/test_service_shutdown.py tests/test_build_provenance.py tests/test_cli.py tests/test_approve_release.py tests/test_compute.py -k 'not test_compute_api_permissions_revision_and_source_boundaries' -v", "status": "passed", "tests": 101, "deselected": 1},
+    {"command": "node desktop/test/engine.test.cjs", "status": "passed", "tests": 9},
+    {"command": "node desktop/test/policy.test.cjs", "status": "passed", "tests": 6},
+    {"command": "node desktop/test/lifecycle.test.cjs", "status": "passed", "tests": 7, "note": "Electron boundaries use test doubles. This does not launch Electron."},
+    {"command": ".venv/bin/ruff check src tests build_provenance.py tools/desktop_runtime.py tools/release_manifest.py tools/approve_release.py", "status": "passed"},
+    {"command": "bash -n install.sh packaging/linux/build-appimage.sh packaging/linux/build-deb.sh; sh -n packaging/linux/AppRun packaging/linux/granum-cli packaging/linux/require-stopped", "status": "passed"},
+    {"command": "node --check desktop/src/main.cjs; node --check website/public/site.js", "status": "passed"},
+    {"command": "git diff --check", "status": "passed"}
+  ],
+  "not_qualified": [
+    "Live Electron window, native dialogs, graphics, accessibility, display scaling and visual review: session socket/GUI restrictions and absent Electron runtime.",
+    "Fresh Linux/Windows native artifacts, installation, upgrade and uninstall: builders were edited, not executed or published.",
+    "HTTP integration/browser execution: local socket restrictions prevent these checks. The compute HTTP test was excluded; website HTTP checks did not complete.",
+    "Public generated documentation: Markdown generator dependency is unavailable; repository desktop documentation and download-page source were updated.",
+    "Draft migration from Qt: confirmed project data is retained, but uncommitted drafts remain in the old profile.",
+    "Code signing, automatic updates and a public qualified Electron release."
+  ]
+}

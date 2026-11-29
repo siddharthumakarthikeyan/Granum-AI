@@ -1,5 +1,5 @@
 name: release-linux
-# Builds the self-contained Linux app (one AppImage) and attaches it to the GitHub release.
+# Builds the standalone Linux app (.deb and AppImage) for release qualification.
 # Runs for every push or merge to main, and for every v* tag. A build of main is kept as the
 # "main-build" pre-release, replacing the one before:
 #   https://github.com/siddharthumakarthikeyan/Granum-AI/releases/tag/main-build
@@ -27,7 +27,7 @@ jobs:
     needs: checks
     env:
       GRANUM_RELEASE_BUILD: "1"
-    # The oldest supported Ubuntu, so the app runs on it and everything newer.
+    # Build against Ubuntu 22.04; newer desktop versions still need qualification.
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v5
@@ -37,9 +37,7 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - name: Desktop libraries
-        # The app uses the desktop's own graphics, font and display libraries (they belong to the
-        # GPU driver and the session), so they are not bundled. Build machines are servers without
-        # them; install a desktop's set so the build can check that the window imports.
+        # Electron uses the desktop's graphics, display, accessibility and font libraries.
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends binutils \
@@ -51,9 +49,11 @@ jobs:
             libwayland-client0 libwayland-cursor0 libwayland-egl1 \
             libfontconfig1 libfreetype6 libharfbuzz0b libdbus-1-3 libglib2.0-0 libnss3 libnspr4 libasound2 libudev1 \
             libgssapi-krb5-2 libbrotli1 libexpat1 libzstd1 libatomic1 \
-            libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-xkb1 libxkbcommon-x11-0
+            libgtk-3-0 libatk-bridge2.0-0 libatk1.0-0 libcups2 libpango-1.0-0 libcairo2
       - name: Build the AppImage
         run: packaging/linux/build-appimage.sh
+      - name: Build the installed desktop package
+        run: bash packaging/linux/build-deb.sh
       - uses: actions/upload-artifact@v5
         with:
           name: Granum-linux-x86_64
@@ -61,6 +61,9 @@ jobs:
             dist/*.AppImage
             dist/*.AppImage.manifest.json
             dist/*.AppImage.sha256
+            dist/*.deb
+            dist/*.deb.manifest.json
+            dist/*.deb.sha256
           compression-level: 0
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
@@ -72,6 +75,9 @@ jobs:
             dist/*.AppImage
             dist/*.AppImage.manifest.json
             dist/*.AppImage.sha256
+            dist/*.deb
+            dist/*.deb.manifest.json
+            dist/*.deb.sha256
       - name: Keep as the build of main
         # The "main-build" pre-release always holds the newest build of main: its tag moves to
         # this commit and this platform's files from the build before are replaced.
@@ -87,7 +93,7 @@ jobs:
             || gh release create main-build --prerelease --title "Build of main" --notes "$notes" \
             || gh release view main-build >/dev/null
           gh release edit main-build --prerelease --title "Build of main" --notes "$notes"
-          gh release view main-build --json assets --jq '.assets[].name' | { grep -E -- '\.AppImage(\.|$)' || true; } | while read -r name; do
+          gh release view main-build --json assets --jq '.assets[].name' | { grep -E -- '\.(AppImage|deb)(\.|$)' || true; } | while read -r name; do
             gh release delete-asset main-build "$name" -y
           done
-          gh release upload main-build dist/*.AppImage dist/*.AppImage.manifest.json dist/*.AppImage.sha256 --clobber
+          gh release upload main-build dist/*.AppImage dist/*.AppImage.manifest.json dist/*.AppImage.sha256 dist/*.deb dist/*.deb.manifest.json dist/*.deb.sha256 --clobber

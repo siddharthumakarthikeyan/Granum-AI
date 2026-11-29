@@ -20,6 +20,7 @@ export function CommandPalette({ route }: { route: Route }) {
   const commands = useMemo<Command[]>(() => [
     { id: "home", label: "All projects", detail: "Workspace", icon: "folder", route: { name: "home" } },
     { id: "new", label: "Create project", detail: "Import data", icon: "plus", route: { name: "import" } },
+    { id: "compute", label: "Compute tools", detail: "Dataset analysis and plugins", icon: "layers", route: { name: "compute", project: project ?? undefined } },
     ...(project ? [
       { id: "overview", label: "Project overview", detail: project, icon: "overview", route: { name: "overview", project } as Route },
       { id: "review", label: "Review images", detail: project, icon: "review", route: { name: "images", project, review: true } as Route },

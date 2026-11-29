@@ -226,6 +226,7 @@ export function Workspace({ kind, project, url }: { kind: "table" | "run"; proje
           <kbd>?</kbd> Shortcuts
         </button>
         {ready && <AnalysisControls />}
+        {ready && kind === "table" && <a className="button subtle" href={routeHref({ name: "compute", project, table: url })} title="Run a compute tool on this saved version"><Icon name="layers" />Compute</a>}
         {ready && <EditBar onCommit={() => setCommitOpen(true)} />}
       </header>
 

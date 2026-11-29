@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-07",
+  "scope": "Targeted HTTP permission and Compute browser qualification of the existing Linux source workspace; not release qualification.",
+  "checks": [
+    {
+      "command": ".venv/bin/python -m pytest tests/test_project_access.py tests/test_compute.py tests/test_job_capacity.py tests/test_service_shutdown.py -q -p no:cacheprovider",
+      "status": "passed",
+      "passed": 68,
+      "exit_code": 0,
+      "scope": "Includes TestClient HTTP middleware tests, isolated plugin execution, project access, job admission and shutdown."
+    },
+    {
+      "command": "env PATH=/home/siddharth/Granum-AI/.venv/bin:/home/siddharth/.local/bin:/usr/local/bin:/usr/bin:/bin npm run test:e2e -- compute.spec.ts",
+      "directory": "web",
+      "status": "passed",
+      "passed": 1,
+      "exit_code": 0,
+      "scope": "E2E typecheck, production typecheck/build and headless browser test against a local HTTP server. Installs tool, runs analysis, checks source preservation and result lineage, reloads activity, uninstalls and verifies retained result."
+    }
+  ],
+  "warnings": [
+    "Starlette TestClient emits an httpx deprecation warning.",
+    "Vite reports a production chunk above 500 kB."
+  ],
+  "remaining": [
+    "Actual Electron interaction and visual inspection.",
+    "Fresh Linux and Windows install, upgrade, recovery and uninstall qualification.",
+    "Broader task workflows and customer-readiness gaps tracked in product-quality.md and feature-coverage.json."
+  ],
+  "source_sha256": {
+    "tests/test_project_access.py": "b7b3ac0e83341cc2e090a11a3f867e76d575f2b96add6f6ac69cc4a095d84ab4",
+    "tests/test_compute.py": "442610e540be33f416c030e4eaa22cc33b2de063643fddde72ab7169e08d4904",
+    "tests/test_job_capacity.py": "7e7406e2b9c987a978d00396ce53599f28e1deeba38eefc64f3f7eb3327bb8a3",
+    "tests/test_service_shutdown.py": "a6a8e956e677130ed4019fb18ff0bde9514d7ff7f4f1f6742f43f2d0c7609e0a",
+    "web/e2e/compute.spec.ts": "98ba357a14ffd5ec33cff205595f2dbcddb37fdcde3b4788358bbf91376e2c49",
+    "src/granum/service/app.py": "726e244b68b10e2f8dd5e2f34b0d02cd4875cc0f2793115fda30747ba096ed46",
+    "src/granum/service/auth.py": "9d0c727856fb479abfad89a59ed1850e1b1a7b0b57feea127cd42aef89aa8814",
+    "src/granum/service/compute.py": "1513603a5c82a2b9841ccae4d203020af69c44fa4ea341254f5eeefc3435b113",
+    "src/granum/service/jobs.py": "0192c3fdaaa3074c7742da1e7079a73757582f233780d1179472b7b42f7253f8",
+    "src/granum/compute/manager.py": "3a0e6c72a257426d3186187efea665537e8d45e9ca33eb886668fe00a5816ef6"
+  },
+  "historical_records": [
+    "docs/compute-verification-2026-10-26.json",
+    "docs/readiness-verification-2026-10-26.json"
+  ]
+}

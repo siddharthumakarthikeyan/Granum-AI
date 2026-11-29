@@ -44,7 +44,7 @@ Compression=lzma2/ultra
 SolidCompression=yes
 LZMAUseSeparateProcess=yes
 LZMANumBlockThreads=4
-; Setup stops a running Granum itself (see [Code]); the Restart Manager prompt is not needed.
+; Refuse replacement while Granum is running; never force-stop training during an upgrade.
 CloseApplications=no
 
 [Tasks]
@@ -53,19 +53,22 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [InstallDelete]
 ; Replace the previous version's files completely, so no stale package survives an upgrade.
 Type: filesandordirs; Name: "{app}\python"
+Type: filesandordirs; Name: "{app}\resources"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Granum"; Filename: "{app}\python\Granum.exe"; Parameters: "-X utf8 -m granum open"; \
+Name: "{autoprograms}\Granum"; Filename: "{app}\Granum.exe"; \
   WorkingDir: "{app}"; IconFilename: "{app}\granum.ico"; AppUserModelID: "Granum.Granum"; \
   Comment: "Inspect, review and improve computer-vision datasets"
-Name: "{autodesktop}\Granum"; Filename: "{app}\python\Granum.exe"; Parameters: "-X utf8 -m granum open"; \
+Name: "{autodesktop}\Granum"; Filename: "{app}\Granum.exe"; \
   WorkingDir: "{app}"; IconFilename: "{app}\granum.ico"; AppUserModelID: "Granum.Granum"; Tasks: desktopicon
+Name: "{autoprograms}\Granum terminal"; Filename: "{cmd}"; Parameters: "/K ""{app}\granum-terminal.cmd"""; \
+  WorkingDir: "{userdocs}"; IconFilename: "{app}\granum.ico"; Comment: "Granum CLI, imports, automation and headless service"
 
 [Run]
-Filename: "{app}\python\Granum.exe"; Parameters: "-X utf8 -m granum open"; WorkingDir: "{app}"; \
+Filename: "{app}\Granum.exe"; WorkingDir: "{app}"; \
   Description: "Open Granum"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
@@ -73,32 +76,30 @@ Filename: "{app}\python\Granum.exe"; Parameters: "-X utf8 -m granum open"; Worki
 Type: filesandordirs; Name: "{app}"
 
 [Code]
-{ Stop every process running from the install folder: the window, the background service and
-  any training it started. Their files cannot be replaced or removed while they run.
-  The uninstaller is left alone: it also starts from that folder and waits there for its
-  working copy, and stopping it made a successful uninstall report failure. }
-procedure StopGranum();
+{ Inspect only. A running engine or worker must finish before its files can be replaced. }
+function GranumIsStopped(): Boolean;
 var
   Folder, Command: String;
   Code: Integer;
 begin
   Folder := AddBackslash(ExpandConstant('{app}'));
   StringChangeEx(Folder, '''', '''''', True);
-  Command := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "' +
-    'Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Folder + ''', ''OrdinalIgnoreCase'') ' +
-    '-and $_.ProcessName -notlike ''unins*'' } | ' +
-    'Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep -Milliseconds 800"';
-  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Command := '-NoProfile -NonInteractive -Command "' +
+    '$running = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith(''' + Folder + ''', ''OrdinalIgnoreCase'') ' +
+    '-and $_.ProcessName -notlike ''unins*'' }); if ($running.Count -gt 0) { exit 10 }; exit 0"';
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Command, '', SW_HIDE, ewWaitUntilTerminated, Code);
+  if Result then Result := Code = 0;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  StopGranum();
-  Result := '';
+  if GranumIsStopped() then Result := ''
+  else Result := 'Granum is still running, or its process state could not be checked. Finish or cancel active jobs, close the desktop, and run "granum app stop" from the Granum terminal before retrying. No process has been force-stopped.';
 end;
 
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+function InitializeUninstall(): Boolean;
 begin
-  if CurUninstallStep = usUninstall then
-    StopGranum();
+  Result := GranumIsStopped();
+  if not Result and not UninstallSilent() then
+    MsgBox('Finish or cancel active jobs, close Granum, and run "granum app stop" from the Granum terminal before uninstalling. The installation has been kept.', mbError, MB_OK);
 end;

@@ -12,13 +12,13 @@ service (``granum open`` starts it again).
 
 The self-contained app (an AppImage) copies itself to ``~/.local/share/granum/Granum.AppImage``
 on first launch, and the service and launcher run that copy, so the downloaded file can be
-moved or deleted afterwards. Launching a newer download replaces the copy and restarts the
-service.
+moved or deleted afterwards. Replacing a running installation first requires an idle shutdown.
 """
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -222,6 +222,8 @@ def install(port: int, project_root: Path, *, autostart: bool = True, launcher: 
     """Set up the service and launcher. Returns what was done, one line per step."""
     paths = AppPaths.for_user()
     done: list[str] = []
+    if autostart and has_systemd():
+        stop_service(port)
     if install_appimage():
         done.append(f"app installed: {installed_appimage()}")
     for folder in (project_root, training_dir(project_root), paths.state):
@@ -233,8 +235,7 @@ def install(port: int, project_root: Path, *, autostart: bool = True, launcher: 
         paths.unit.write_text(unit_text(port, project_root, paths.state / "service.log"))
         systemctl("daemon-reload")
         enabled = systemctl("enable", UNIT_NAME)
-        # Restart, not start, so an upgrade or a changed port takes effect now.
-        started = systemctl("restart", UNIT_NAME)
+        started = systemctl("start", UNIT_NAME)
         if enabled.returncode or started.returncode:
             raise RuntimeError((enabled.stderr or started.stderr).strip() or "systemctl failed")
         done.append(f"background service installed and started: {paths.unit}")
@@ -252,13 +253,16 @@ def install(port: int, project_root: Path, *, autostart: bool = True, launcher: 
     return done
 
 
-def uninstall() -> list[str]:
+def uninstall(port: int = 8000) -> list[str]:
     """Remove the service and launcher. Project data is never touched."""
     paths = AppPaths.for_user()
     done: list[str] = []
+    stop_service(port)
     if paths.unit.exists():
         if has_systemd():
-            systemctl("disable", "--now", UNIT_NAME)
+            disabled = systemctl("disable", UNIT_NAME)
+            if disabled.returncode:
+                raise RuntimeError(disabled.stderr.strip() or "Could not disable the background service")
         paths.unit.unlink()
         if has_systemd():
             systemctl("daemon-reload")
@@ -307,45 +311,56 @@ def adopt_session_display() -> None:
 def installed_runner() -> list[str] | None:
     """Granum's own installation that can show the window, when this process cannot.
 
-    An older launcher (or a menu cache that still holds one) may start Granum with a Python
-    that lacks the window toolkit; handing over to the installed app fixes that for good.
+    An older launcher or menu cache may start a Python environment without a desktop runtime.
+    Hand over to Granum's installed bundle when it is available.
     """
     if os.environ.get("GRANUM_HANDED_OVER"):
         return None
     appimage = installed_appimage()
     if appimage.is_file() and os.access(appimage, os.X_OK):
         return [str(appimage)]
-    venv_root = appdirs.data_dir() / "venv"
-    venv = venv_root / "bin" / "python"
-    # Compare environments, not interpreters: a venv's python is a symlink to the system one.
-    if venv.exists() and Path(sys.prefix).resolve() != venv_root.resolve():
-        probe = subprocess.run([str(venv), "-c", "import webview"], capture_output=True)
-        if probe.returncode == 0:
-            return [str(venv), "-m", "granum"]
+    return None
+
+
+def desktop_command() -> list[str] | None:
+    """The installed Electron desktop or its explicitly installed development runtime."""
+    executable = "Granum.exe" if os.name == "nt" else "granum"
+    override = os.environ.get("GRANUM_DESKTOP_EXECUTABLE")
+    if override:
+        target = Path(override)
+        if not target.is_absolute() or not target.is_file():
+            raise RuntimeError("GRANUM_DESKTOP_EXECUTABLE must name an existing absolute desktop executable")
+        return [str(target)]
+    repository = Path(__file__).resolve().parents[3]
+    candidates: list[Path] = []
+    python = Path(sys.executable)
+    # Packaged runtimes live below resources/python, beside resources/app.
+    if os.name == "nt":
+        candidates.append(python.parent.parent.parent / executable)
+    else:
+        candidates.append(python.parent.parent.parent.parent / executable)
+    candidates.extend([repository / "desktop/.runtime" / executable, appdirs.data_dir() / "desktop" / executable])
+    for target in candidates:
+        if target.is_file() and (os.name == "nt" or os.access(target, os.X_OK)):
+            return [str(target)]
+    development = repository / "desktop/node_modules/electron/dist" / ("electron.exe" if os.name == "nt" else "electron")
+    if development.is_file():
+        return [str(development), str(repository / "desktop")]
     return None
 
 
 def log_launch_environment() -> None:
-    """Record why a launch chose the window or the browser, in the state folder's launch.log."""
-    import importlib.util
-    import traceback
+    """Record desktop launch diagnostics without importing a GUI toolkit."""
     from datetime import datetime
 
     lines = [f"--- {datetime.now().isoformat(timespec='seconds')} pid {os.getpid()}",
              f"executable {sys.executable}", f"cwd {os.getcwd()}", f"platform {sys.platform}"]
-    for name in (*SESSION_VARIABLES, "XDG_SESSION_TYPE", "PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "APPIMAGE"):
+    try:
+        lines.append(f"desktop command {desktop_command()}")
+    except RuntimeError as exc:
+        lines.append(f"desktop unavailable: {exc}")
+    for name in SESSION_VARIABLES:
         lines.append(f"env {name}={os.environ.get(name)}")
-    try:
-        from granum.cli import window
-
-        lines.append(f"qt window available {window.available()}")
-    except Exception:  # noqa: BLE001 - diagnostics must never stop the launch
-        lines.append("qt check failed: " + traceback.format_exc(limit=2).replace("\n", " | "))
-    try:
-        lines.append(f"webview spec {importlib.util.find_spec('webview')}")
-    except Exception:  # noqa: BLE001
-        lines.append("webview check failed: " + traceback.format_exc(limit=2).replace("\n", " | "))
-    lines.append(f"sys.path {sys.path}")
     try:
         state = AppPaths.for_user().state
         state.mkdir(parents=True, exist_ok=True)
@@ -356,88 +371,53 @@ def log_launch_environment() -> None:
 
 
 def window_available() -> bool:
-    """Whether a standalone window can be opened: a window toolkit and a display to show it on."""
-    import importlib.util
-
-    from granum.cli import window
-
-    if not window.available() and importlib.util.find_spec("webview") is None:
+    if desktop_command() is None:
         return False
     adopt_session_display()
-    found = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    try:
-        with (AppPaths.for_user().state / "launch.log").open("a") as handle:
-            handle.write(f"after adopting: WAYLAND_DISPLAY={os.environ.get('WAYLAND_DISPLAY')} DISPLAY={os.environ.get('DISPLAY')} display found {found}\n")
-    except OSError:
-        pass
-    if sys.platform.startswith("linux") and not found:
-        return False
-    return True
+    return not sys.platform.startswith("linux") or bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def _window_size(state: Path) -> tuple[int, int]:
-    try:
-        import json
-
-        saved = json.loads((state / "window.json").read_text())
-        return max(900, int(saved["width"])), max(600, int(saved["height"]))
-    except (OSError, ValueError, KeyError, TypeError):
-        return 1440, 900
-
-
-def open_window(port: int) -> None:
-    """Show the dashboard in its own window and block until it is closed.
-
-    The window keeps browser storage between launches (the reviewer name, unsaved edit
-    recovery), remembers its size, and closing it leaves the background service running.
-    """
-    import json
-
-    from granum.cli import window as qt_window
-
-    paths = AppPaths.for_user()
-    if qt_window.available():
-        qt_window.run(url_for(port), appdirs.data_dir() / "window-qt", paths.state)
-        return
-
-    import webview
-
-    paths.state.mkdir(parents=True, exist_ok=True)
-    storage = appdirs.data_dir() / "window"
-    storage.mkdir(parents=True, exist_ok=True)
-    if sys.platform.startswith("linux"):
-        try:
-            # The window's app id, so the dock shows it under the Granum launcher and icon.
-            from gi.repository import GLib
-
-            GLib.set_prgname(ICON_NAME)
-            GLib.set_application_name("Granum")
-        except (ImportError, ValueError):
-            pass
-
-    width, height = _window_size(paths.state)
-    window = webview.create_window(
-        "Granum", url_for(port), width=width, height=height, min_size=(900, 600), text_select=True,
-    )
-
-    def remember(new_width: int, new_height: int) -> None:
-        try:
-            (paths.state / "window.json").write_text(json.dumps({"width": new_width, "height": new_height}))
-        except OSError:
-            pass
-
-    window.events.resized += remember
-    icon = resources.files("granum") / "assets" / "granum-256.png"
-    webview.start(private_mode=False, storage_path=str(storage), icon=str(icon))
+def open_window(port: int, project_root: Path | None = None) -> None:
+    """Launch the standalone desktop. The local engine owns background jobs."""
+    command = desktop_command()
+    if command is None:
+        raise RuntimeError("The Granum desktop runtime is not installed. Install the desktop package or run tools/desktop_runtime.py for a source checkout.")
+    environment = {**os.environ, "GRANUM_SERVICE_PORT": str(port), "GRANUM_PYTHON": console_python(sys.executable)}
+    if project_root is not None:
+        environment["GRANUM_PROJECT_ROOT_URL"] = str(project_root)
+    state = AppPaths.for_user().state
+    state.mkdir(parents=True, exist_ok=True)
+    with (state / "launch.log").open("ab") as log:
+        result = subprocess.run(command, env=environment, stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
+    if result.returncode:
+        raise RuntimeError(f"The desktop runtime exited with code {result.returncode}. See {state / 'launch.log'}.")
 
 
 def show_error(message: str, *, icon: str = "error", once: str | None = None) -> None:
-    """Tell the user in a dialog when there is no terminal to print to (the Windows launcher).
+    """Tell the user in a system dialog when there is no visible terminal.
 
     ``once`` names a marker file in the state folder: the dialog is then shown only the first
     time, so a permanent condition does not nag on every launch.
     """
-    if os.name != "nt" or sys.stderr is not None:
+    if sys.stderr is not None and sys.stderr.isatty():
+        return
+    if os.name != "nt":
+        # A launcher usually has no visible terminal. These system dialogs also work
+        # when the desktop runtime cannot load. Never install dependencies during error recovery.
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            return
+        if shutil.which("zenity"):
+            command = ["zenity", "--error" if icon == "error" else "--info", "--title=Granum",
+                       "--no-markup", "--width=520", f"--text={message}"]
+        elif shutil.which("kdialog"):
+            command = ["kdialog", "--title", "Granum", "--error" if icon == "error" else "--msgbox", message]
+        else:
+            return
+        try:
+            subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
         return
     if once is not None:
         marker = AppPaths.for_user().state / once
@@ -452,7 +432,7 @@ def show_error(message: str, *, icon: str = "error", once: str | None = None) ->
 
     try:
         flag = 0x10 if icon == "error" else 0x40  # MB_ICONERROR / MB_ICONINFORMATION
-        flag |= 0x00040000 | 0x00010000  # MB_TOPMOST | MB_SETFOREGROUND: in front of the browser
+        flag |= 0x00040000 | 0x00010000  # MB_TOPMOST | MB_SETFOREGROUND
         ctypes.windll.user32.MessageBoxW(None, message, "Granum", flag)
     except (AttributeError, OSError):
         pass
@@ -470,6 +450,31 @@ def stop_if_idle(port: int) -> bool:
             return bool(json.loads(response.read()).get("stopping"))
     except (OSError, ValueError):
         return False
+
+
+def stop_service(port: int, *, wait: float = 20.0) -> None:
+    """Stop through the service's idle check, never by terminating a worker or its parent."""
+    paths = AppPaths.for_user()
+    ports = {port}
+    if paths.unit.exists():
+        # Include the previous port when an installation changes its configuration.
+        match = re.search(r"--port\s+(\d+)", paths.unit.read_text())
+        if match:
+            ports.add(int(match.group(1)))
+    answered = False
+    for configured_port in sorted(ports):
+        if not is_up(configured_port):
+            continue
+        answered = True
+        if not stop_if_idle(configured_port):
+            raise RuntimeError("Granum is busy or could not confirm an idle shutdown. Finish or cancel active jobs in Granum, then retry. No process was force-stopped.")
+        deadline = time.monotonic() + wait
+        while is_up(configured_port):
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Granum is still shutting down. Wait for it to stop before upgrading or uninstalling.")
+            time.sleep(0.2)
+    if not answered and paths.unit.exists() and has_systemd() and systemctl("is-active", UNIT_NAME).returncode == 0:
+        raise RuntimeError("The background service is active but did not answer its health check. Inspect its service log before replacing the installation.")
 
 
 def ensure_running(port: int, project_root: Path, wait: float = 20.0) -> bool:

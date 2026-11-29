@@ -8,14 +8,14 @@ export GRANUM_BUNDLED=1
 export PYTHONNOUSERSITE=1
 unset PYTHONHOME PYTHONPATH
 export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export QTWEBENGINE_DISABLE_SANDBOX=1
+export GRANUM_DESKTOP_EXECUTABLE="$HERE/usr/desktop/granum"
 
-if [ "$#" -eq 0 ]; then
-  set -- open
+if [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "open" ]; }; then
+  exec "$HERE/usr/desktop/granum"
 fi
 if [ "$1" = "--python" ]; then
   # The bundled Python itself, e.g. for trainers that must outlive the service's app mount.
   shift
-  exec "$HERE/usr/python/bin/python3" "$@"
+  exec "$HERE/usr/desktop/resources/python/bin/python3" "$@"
 fi
-exec "$HERE/usr/python/bin/python3" -m granum "$@"
+exec "$HERE/usr/desktop/resources/python/bin/python3" -m granum "$@"

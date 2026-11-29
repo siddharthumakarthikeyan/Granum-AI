@@ -63,37 +63,47 @@ class ProjectLayout:
         return self.root / "projects"
 
     def project(self, project_name: str) -> Url:
-        return self.projects_dir / sanitize(project_name)
+        from granum.core.access import check_project
+
+        check_project(project_name)
+        return self._protected(self.projects_dir / sanitize(project_name))
+
+    @staticmethod
+    def _protected(url: Url) -> Url:
+        from granum.core.access import check_object
+
+        check_object(url)
+        return url
 
     def datasets_dir(self, project_name: str) -> Url:
-        return self.project(project_name) / "datasets"
+        return self._protected(self.project(project_name) / "datasets")
 
     def dataset(self, project_name: str, dataset_name: str) -> Url:
-        return self.datasets_dir(project_name) / sanitize(dataset_name)
+        return self._protected(self.datasets_dir(project_name) / sanitize(dataset_name))
 
     def tables_dir(self, project_name: str, dataset_name: str) -> Url:
-        return self.dataset(project_name, dataset_name) / "tables"
+        return self._protected(self.dataset(project_name, dataset_name) / "tables")
 
     def table(self, project_name: str, dataset_name: str, table_name: str) -> Url:
-        return self.tables_dir(project_name, dataset_name) / sanitize(table_name)
+        return self._protected(self.tables_dir(project_name, dataset_name) / sanitize(table_name))
 
     def bulk_data(self, project_name: str, dataset_name: str) -> Url:
-        return self.dataset(project_name, dataset_name) / "bulk_data"
+        return self._protected(self.dataset(project_name, dataset_name) / "bulk_data")
 
     def dataset_cache(self, project_name: str, dataset_name: str) -> Url:
-        return self.dataset(project_name, dataset_name) / "cache"
+        return self._protected(self.dataset(project_name, dataset_name) / "cache")
 
     def thumbnails(self, project_name: str, dataset_name: str) -> Url:
-        return self.dataset_cache(project_name, dataset_name) / "thumbnails"
+        return self._protected(self.dataset_cache(project_name, dataset_name) / "thumbnails")
 
     def runs_dir(self, project_name: str) -> Url:
-        return self.project(project_name) / "runs"
+        return self._protected(self.project(project_name) / "runs")
 
     def run(self, project_name: str, run_name: str) -> Url:
-        return self.runs_dir(project_name) / sanitize(run_name)
+        return self._protected(self.runs_dir(project_name) / sanitize(run_name))
 
     def project_aliases(self, project_name: str) -> Url:
-        return self.project(project_name) / "default_aliases.granum.yaml"
+        return self._protected(self.project(project_name) / "default_aliases.granum.yaml")
 
     def index_marker(self, url: Url) -> Url:
         """The change-signal marker for a location.

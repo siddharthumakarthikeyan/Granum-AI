@@ -21,7 +21,7 @@ function sectionOf(route: Route): string {
   if (route.name === "removed") return "images";
   return route.name;
 }
-export function Sidebar({ route }: { route: Route }) {
+export function Sidebar({ route, shared = false }: { route: Route; shared?: boolean }) {
   const projects = useStore((s) => s.projects);
   const health = useStore((s) => s.health);
   const licence = useStore((s) => s.licence);
@@ -61,12 +61,13 @@ export function Sidebar({ route }: { route: Route }) {
       <button id="navigation-toggle" className="icon-button sidebar-toggle" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} aria-controls="sidebar-navigation" onClick={() => setMenuOpen(!menuOpen)}><Icon name={menuOpen ? "close" : "list"} size={20} /></button>
     </div>
     <div id="sidebar-navigation" className="sidebar-navigation">
-      <div className="sidebar-workspace"><span className="workspace-emblem"><Icon name="layers" size={18} /></span><span><strong>My workspace</strong><small>Local workspace</small></span></div>
+      <div className="sidebar-workspace"><span className="workspace-emblem"><Icon name="layers" size={18} /></span><span><strong>{shared ? "Shared workspace" : "My workspace"}</strong><small>{shared ? "Connected to shared service" : "Local workspace"}</small></span></div>
       {project && <div className="sidebar-project"><label className="sidebar-heading" htmlFor="project-switcher">Current project</label><div className="select-wrap"><select id="project-switcher" aria-label="Project" value={project} onChange={(event) => { const name = event.target.value; navigate(name ? { name: "overview", project: name } : { name: "home" }); }}><option value="">All projects</option>{projects.map((p) => <option key={p.name} value={p.name}>{p.name}</option>)}</select></div></div>}
       <div className="sidebar-group sidebar-global"><ul className="sidebar-nav">
         <li><button className="sidebar-search" aria-label="Search workspace" title="Search workspace (Ctrl or Command K)" onClick={() => { setMenuOpen(false); openWorkspaceSearch(); }}><Icon name="search" /><span>Search</span><kbd>{workspaceSearchShortcut()}</kbd></button></li>
         <li><a href={routeHref({ name: "home" })} className={route.name === "home" ? "active" : ""} aria-label="All projects" title="All projects" aria-current={route.name === "home" ? "page" : undefined}><Icon name="folder" /><span>All projects</span><span className="nav-count">{formatNumber(projects.length)}</span></a></li>
         <li><a href={routeHref({ name: "import" })} className={route.name === "import" ? "active" : ""} aria-label="Create project" title="Create project" aria-current={route.name === "import" ? "page" : undefined}><Icon name="plus" /><span>Create project</span></a></li>
+        <li><a href={routeHref({ name: "compute", project: project ?? undefined })} className={route.name === "compute" ? "active" : ""} aria-current={route.name === "compute" ? "page" : undefined}><Icon name="layers" /><span>Compute</span></a></li>
       </ul></div>
       {project ? ["Project", "Data", "Models"].map((group) => <div className="sidebar-group" key={group}><span className="sidebar-heading">{group}</span><ul className="sidebar-nav">{SECTIONS.filter((section) => section.group === group).map((section) => {
         const count = loadedProject !== project ? null : section.name === "datasets" ? datasetCount : section.name === "runs" ? runs.length : null;

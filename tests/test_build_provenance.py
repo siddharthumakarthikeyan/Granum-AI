@@ -90,3 +90,33 @@ def test_node_stamp_and_python_verification_agree(source):
     (scripts / script.name).write_bytes(script.read_bytes())
     subprocess.run([node, str(scripts / script.name)], check=True)
     assert HELPERS["dashboard_stamp"](source)
+
+
+def test_reused_wheel_must_match_the_current_desktop_source(source, tmp_path):
+    desktop = source / "desktop"
+    desktop.mkdir()
+    main = desktop / "main.cjs"
+    main.write_text("original shell")
+    manifest = wheel(source, tmp_path / "source.whl")
+    HELPERS["verify_source"](manifest, source)
+    main.write_text("changed desktop shell")
+    with pytest.raises(ValueError, match="Rebuild the wheel"):
+        HELPERS["verify_source"](manifest, source)
+
+
+def test_staged_desktop_source_and_version_must_match_the_report(source, tmp_path):
+    desktop = source / "desktop"
+    desktop.mkdir()
+    (desktop / "package.json").write_text(json.dumps({"version": "0.1.0", "devDependencies": {"electron": "45.0.0"}}))
+    (desktop / "main.cjs").write_text("original shell")
+    resources = tmp_path / "runtime/resources"
+    shutil.copytree(desktop, resources / "app")
+    report = {"electron": "45.0.0", "arch": "x64", "platform": "linux", "shell_sha256": HELPERS["tree_hash"](desktop)}
+    path = resources / "desktop-runtime.json"
+    path.write_text(json.dumps(report))
+    assert HELPERS["verify_desktop_runtime"](path, source, "0.1.0") == report
+    with pytest.raises(ValueError, match="does not match"):
+        HELPERS["verify_desktop_runtime"](path, source, "0.2.0")
+    (resources / "app/main.cjs").write_text("different staged shell")
+    with pytest.raises(ValueError, match="does not match"):
+        HELPERS["verify_desktop_runtime"](path, source, "0.1.0")

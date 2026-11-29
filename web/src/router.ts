@@ -9,6 +9,7 @@ import { useSyncExternalStore } from "react";
 export type Route =
   | { name: "home" }
   | { name: "licence" }
+  | { name: "compute"; project?: string; table?: string }
   | { name: "overview"; project: string }
   | { name: "datasets"; project: string }
   | { name: "runs"; project: string }
@@ -29,6 +30,7 @@ export function parseRoute(hash: string): Route {
   const parts = path.split("/").filter(Boolean).map(decodeURIComponent);
   const params = new URLSearchParams(query);
   if (parts[0] === "licence") return { name: "licence" };
+  if (parts[0] === "compute") return { name: "compute", project: params.get("project") ?? undefined, table: params.get("table") ?? undefined };
   if (parts[0] === "import") {
     const project = params.get("project");
     if (project) return { name: "import", project };
@@ -100,6 +102,12 @@ export function routeHref(route: Route): string {
       return "#/";
     case "licence":
       return "#/licence";
+    case "compute": {
+      const query = new URLSearchParams();
+      if (route.project) query.set("project", route.project);
+      if (route.table) query.set("table", route.table);
+      return `#/compute${query.size ? `?${query}` : ""}`;
+    }
     case "overview":
       return p(route.project);
     case "datasets":

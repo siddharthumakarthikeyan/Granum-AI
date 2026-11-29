@@ -53,8 +53,11 @@ possible. Protect exported JSON and the browser profile as sensitive project dat
 Default local service accepts only loopback peers. Host/Origin/path checks remain defense in depth,
 not account authentication. Local author names remain self-reported.
 
-Shared access is **one workspace**. Every account can read every project, image, run and job visible
-to that service. There is no per-project tenancy, SSO, user assignment or managed hosting.
+Shared access is **one workspace** with optional exact project grants. Restricted accounts see
+only granted projects, their tables and linked runs, referenced media and authorized job records.
+Checks apply before shared cache hits and inside background work. Administrators manage the entire
+workspace. This is an API access boundary; direct Python, installed plugins and the operating-system
+account remain trusted. SSO and managed hosting are not implemented.
 
 | Role | Writes allowed |
 |---|---|
@@ -65,7 +68,9 @@ to that service. There is no per-project tenancy, SSO, user assignment or manage
 
 The service overrides submitted author names with the authenticated account. Legacy review decisions
 and annotation producers are also attributed. Jobs copy request context into their worker thread;
-authentication is not a substitute for filesystem ownership or a per-job tenancy model.
+authentication is not a substitute for filesystem ownership. Import preflight records are private
+to their owner. Project-job sharing conservatively requires the worker's complete project grants;
+legacy and administrator job records without recorded grants stay hidden from restricted accounts.
 
 ### Provisioning
 
@@ -75,17 +80,39 @@ Never put passwords in command arguments, URLs, source files or chat.
 
 ```sh
 granum access add-user admin --role admin --file /secure/granum-users.json
-granum access add-user reviewer --role reviewer --file /secure/granum-users.json
+granum access add-user reviewer --role reviewer --project factory \
+  --data-root /srv/imports/factory --file /secure/granum-users.json
 granum --project-root-url /srv/granum service --host 0.0.0.0 \
   --auth-file /secure/granum-users.json \
   --tls-cert /secure/granum-cert.pem --tls-key /secure/granum-key.pem \
-  --allow-host granum.example.org
+  --allow-host granum.example.org --data-root /srv/imports
 ```
 
 Use a certificate trusted by the clients. HTTP Basic credentials are accepted **only over HTTPS**;
 they are handled by the browser, not stored by dashboard JavaScript. Non-loopback startup without
 authentication and native TLS fails closed. A loopback-only service can sit behind a trusted TLS
 reverse proxy; forwarded headers are trusted only from loopback. Do not expose its HTTP backend.
+
+Repeat `--project` and `--data-root` to assign several projects/folders. An account's import folders
+must also be within service data roots. New non-admin accounts without `--project` have no project
+access; `--all-projects` explicitly grants workspace-wide access. The administrator can preassign
+a project name before its first import. Change grants without resetting a password with:
+
+```sh
+granum access set-projects reviewer --file /secure/granum-users.json \
+  --project factory --data-root /srv/imports/factory
+```
+
+This replaces both the project and import-folder lists. **Migration:** existing version-1 entries
+without a `projects` field retain workspace-wide access. Review and restrict those accounts explicitly;
+an empty list denies all projects. Grants use exact canonical project names and the standard
+`projects/<name>` layout; externally stored objects and symlink escapes are denied. Restricted import
+currently accepts COCO sources; an administrator must convert other formats. Revoking project grants
+does not remove copies previously downloaded or exported by an authorized user.
+
+The 26 October project tests exercise storage, direct handlers, cross-account caches, import paths,
+worker context and persisted jobs. New HTTP integration tests await execution on an unrestricted
+test host; this editing session cannot run the required local socket operations.
 
 POSIX registries must be owner-only; protect Windows files with appropriate NTFS ACLs. Changes and
 revocations require a service restart. Browsers may cache Basic credentials; closing a browser is not

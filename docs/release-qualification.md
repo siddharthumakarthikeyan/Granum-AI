@@ -9,6 +9,8 @@
 - Every new wheel embeds a format-1 build manifest: version, UTC build time, Git revision, dirty state,
   actual licensing policy/channel, package hash, build-input hash and dashboard stamp.
 - Desktop packagers verify embedded wheel hashes and version, including a reused Windows `-Wheel`.
+  They also compare the backend, frontend and packaging inputs against the current source and verify
+  the staged Electron shell hash. A reused wheel cannot silently pair an old engine with a new shell.
   Old unstamped wheels must be rebuilt. The installed/bundled Python runs a smoke check with `-I`
   so checkout imports and user site packages cannot mask packaging failures.
 - Final artifacts receive adjacent `.manifest.json` and `.sha256` files. The manifest records the
@@ -82,6 +84,10 @@ licensing is not workspace authentication or enterprise tenancy.
 
 ## Still outside local qualification
 
+The 26 October 2026 Electron migration supersedes the former Qt desktop. Prior browser/Qt evidence
+does not qualify this shell or its `.deb`/Setup.exe installers. See [Desktop setup](desktop.md) for
+implemented behavior, retained CLI support and the outstanding platform checks.
+
 Clean-machine Windows operation and signing; hardware power-loss recovery; cloud/NFS multiwriter
-behavior; GPU training across supported families; SSO/project tenancy; public website deployment;
+behavior; GPU training across supported families; SSO and real HTTP qualification of project grants; public website deployment;
 live email deliverability, billing and customer acceptance. Record evidence before making those claims.

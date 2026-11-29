@@ -245,12 +245,16 @@ class Run(GranumObject):
 
     def metrics_tables(self) -> list[MetricsTable]:
         """Every metrics table on this Run, in creation order."""
+        from granum.core.access import ProjectAccessError
+
         out: list[MetricsTable] = []
         for child in self.url.ls():
             if not child.name.startswith(METRICS_DIR_PREFIX):
                 continue
             try:
                 out.append(MetricsTable.from_url(child))
+            except ProjectAccessError:
+                raise
             except Exception:  # noqa: BLE001 - a partial write is not a fatal error
                 continue
         return sorted(out, key=lambda t: t.name)

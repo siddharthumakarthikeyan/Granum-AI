@@ -51,11 +51,7 @@ every installer. When implementing a reserved capability, update its guide, stat
 limitations together, then rebuild the site. Keep a partially included label when only part of the
 workflow is implemented.
 
-`docs_reference_coverage.json` records the 307 documentation topics reviewed from the public 3LC index
-on 19 October 2026, including API groups, examples and historical releases. It maps topics to Granum
-guides or reserved sections for coverage maintenance, not API equivalence. Product copy, structure,
-examples, branding and assets remain Granum's own. Do not publish another product's release history as
-Granum's. The documentation tests check inventory links, status visibility, search and orphan sources.
+The documentation tests check inventory links, status visibility, search and orphan sources.
 
 The primary first-use path is the [guided aerial-data course](docs_src/course/start.md): 12 numbered
 lessons plus an introduction, a real 120-image sample, 35 screenshots, 10 captioned recordings and actual

@@ -1,8 +1,6 @@
 {
-  "reference": "https://docs.3lc.ai/3lc/latest/",
-  "reviewed": "2026-10-19",
+  "reviewed": "2026-10-26",
   "scope": "Documented shipping capabilities. Roadmap announcements are excluded. Implementation and end-to-end verification are tracked separately. This inventory is not a percentage-complete metric or a claim of full feature equivalence.",
-  "verification_report": "docs/3lc-parity-verification-2026-10-19.json",
   "capabilities": [
     {
       "id": "dataset-versions",
@@ -29,7 +27,7 @@
       "id": "virtual-columns",
       "status": "implemented",
       "evidence": "web/src/analysis/analysis.test.ts; web/e2e/parity.spec.ts",
-      "remaining": "Audit the full operator catalogue against 3LC."
+      "remaining": "Audit the full operator catalogue."
     },
     {
       "id": "portable-analysis-workflows",
@@ -101,7 +99,7 @@
       "id": "lightning-integration",
       "status": "implemented",
       "evidence": "tests/test_framework_integrations.py: real fit/test; two-process CPU/Gloo validation deduplicates sampler padding and writes once",
-      "remaining": "GPU and additional distributed strategies. Reference note: 3LC's 3.x migration guide removes the former Lightning decorator while its integration index still lists Lightning."
+      "remaining": "GPU and additional distributed strategies."
     },
     {
       "id": "supergradients-integration",
@@ -111,11 +109,66 @@
     },
     {
       "id": "compute-plugin-sdk-and-catalogues",
-      "status": "planned"
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_compute.py: real offline SDK and external-wheel installation, analysis, dependency checks, immutable results, strict sample identity, cancellation, persisted history and direct route/role tests. web/src/compute/ComputePage.test.tsx: install/run, input validation, stale responses, permissions, reload and cancellation. examples/09_compute_plugin.py provides a runnable external plugin.",
+      "remaining": "HTTP middleware integration and browser workflow execution are blocked in this session by sandbox socket restrictions; web/e2e/compute.spec.ts is awaiting execution. Fresh Windows/desktop qualification, large-catalogue load, remote workers and public marketplace governance remain. Plugins run with the host account's permissions; virtual environments isolate dependencies, not privileges."
+    },
+    {
+      "id": "evidence-backed-failure-slices",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_failure_slices.py checks numerical reference, clear failures, insufficient support, equal rates, missing comparisons, malformed inputs and row identity. tests/test_compute.py runs the tool in an isolated installation; web/src/compute/ComputeSummary.test.tsx covers evidence and uncertainty presentation.",
+      "remaining": "Exploratory analysis of supplied boolean outcomes and one grouping column; independent samples, common model/split and correct error definitions are caller responsibilities. Confirm selected groups on fresh held-out data. The separate automatic discovery tool supports two mapped features and interactions; neither tool establishes causal conclusions."
+    },
+    {
+      "id": "automatic-failure-discovery",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_discovery.py: discovery-only fitting, frozen candidate selection, separate confirmation, interaction signal, drift, null experiments, duplicate/invalid inputs, stable identity and actual isolated-plugin execution. Real POC: 500 recorded COCO predictions, 39 conditions, six frozen candidates, five supported overlapping conditions and one withheld. Synthetic 100,000-row analysis passed in 2.345 seconds; over-limit input refused. See docs/readiness-poc.md.",
+      "remaining": "Exactly two mapped features, up to 100,000 rows and at most 12 frozen candidates. Supplied outcomes and statistical independence require care; hidden correlations and feature leakage are not automatically detected. Broader feature selection, new model improvement and independent reviewer usefulness remain unverified."
+    },
+    {
+      "id": "scoped-project-access",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_project_access.py covers exact grants, lists, caches, canonical paths, symlink escapes, transitive lineage/cycles/long histories, import authorization, metrics and durable job visibility. Dashboard permission guidance is covered by SourcePicker tests. CLI grant migration is documented in docs/hardening.md.",
+      "remaining": "Real HTTP/middleware execution remains unqualified in this restricted session. Legacy accounts without explicit grants retain workspace-wide access; new non-admin CLI accounts default to no projects. Scoped imports currently support COCO only. API enforcement is not an OS sandbox for trusted SDK/plugin code, SSO or separate tenant infrastructure."
+    },
+    {
+      "id": "bounded-local-job-admission",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_job_capacity.py verifies concurrent atomic admission, single model slot, cancellation lifetime, thread-launch failure and restart adoption. service.max-active-jobs defaults to four and supports 1–64 active jobs. Capacity refusal returns HTTP 429 through the configured service handler.",
+      "remaining": "No waiting queue, remote/distributed scheduler, hard CPU/RAM quota or concurrent-user capacity claim. HTTP transport checks and broader load qualification remain."
+    },
+    {
+      "id": "import-structure-and-media-resilience",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "tests/test_import_resilience.py: malformed structures/IDs/geometry, nonfinite and overflowing values, duplicate JSON keys, missing/corrupt/truncated media, decode budgets, Unicode absolute paths, converter round trips and cancellation without partial publication. Actual 1,810-image/10,556-annotation POC completed full decoding and five COCO split round trips with source files preserved.",
+      "remaining": "COCO JSON is bounded to 128 MiB per file; image decoding to 64 MiB compressed and 40 million pixels per image. This does not establish arbitrary dataset/task/scale support. Other format converters need equivalent adversarial and scoped-import qualification."
+    },
+    {
+      "id": "standalone-electron-desktop",
+      "status": "implemented",
+      "reviewed": "2026-10-26",
+      "evidence": "desktop/test exercises engine startup/failure, IPC policy and main-process lifecycle with Electron test doubles. tests/test_desktop.py, test_desktop_runtime.py, test_service_shutdown.py and test_build_provenance.py cover CLI handover, idle shutdown, archive integrity and source matching. Native folder/recovery flows have frontend tests. Linux .deb/AppImage and Windows Setup.exe builders bundle Electron plus Python and retain terminal commands.",
+      "remaining": "The Electron runtime has not been launched in this restricted session. Fresh platform install/upgrade/uninstall, visual/accessibility/display-scaling review, signing and public release remain unqualified. Old Qt drafts are not automatically migrated; confirmed project records keep their existing disk format."
     },
     {
       "id": "enterprise-saml-sso",
       "status": "planned"
+    },
+    {
+      "id": "video-and-temporal-annotations",
+      "status": "planned",
+      "remaining": "Frame identity, timestamp-aware media, temporal annotations, track editing, model integration and real-data workflow qualification."
+    },
+    {
+      "id": "remote-and-distributed-job-scheduling",
+      "status": "planned",
+      "remaining": "Worker authentication, durable queue/leases, cancellation, retries, artifact provenance and distributed task qualification. Current atomic admission is local only."
     },
     {
       "id": "point-clouds-and-3d-annotations",
@@ -124,9 +177,17 @@
     {
       "id": "retrieval-and-foreign-table-virtual-operations",
       "status": "planned",
-      "evidence": "3LC virtual-column catalogue includes question/chunk links, semantic-match counts, retrieval distances, foreign-table row operations and selection relationships.",
-      "remaining": "Data contracts, retrieval analysis and complete operator-by-operator comparison."
+      "evidence": "Scope covers question/chunk links, semantic-match counts, retrieval distances, foreign-table row operations and selection relationships.",
+      "remaining": "Data contracts, retrieval analysis and the complete operator set."
     }
   ],
-  "real_dataset_report": "docs/coco-people-validation-2026-10-19.json"
+  "real_dataset_report": "docs/coco-people-validation-2026-10-19.json",
+  "readiness_report": "docs/readiness-verification-2026-10-26.json",
+  "quality_targets": "docs/product-quality.md",
+  "comparison_targets": [
+    {"name": "3LC", "source": "https://docs.3lc.ai/3lc/latest/index.html", "focus": "Sample-level metrics, dataset revisions, vision tasks, training integrations and enterprise deployment."},
+    {"name": "FiftyOne / Voxel51", "source": "https://docs.voxel51.com/plugins/index.html", "focus": "Data exploration, evaluation, embeddings, multimodal workflows and extensibility."},
+    {"name": "Encord", "source": "https://encord.com/active/", "focus": "Data and label quality, model failure analysis and active learning workflows."},
+    {"name": "Roboflow", "source": "https://roboflow.com/", "focus": "Onboarding, annotation, visual workflows and vision deployment."}
+  ]
 }

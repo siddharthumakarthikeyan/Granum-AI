@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build Granum as a single self-contained AppImage: Python, every dependency, the dashboard
-# and a Chromium-based window (Qt WebEngine) inside one executable file.
+# and the Electron desktop inside one executable file.
 #
 #   packaging/linux/build-appimage.sh            -> dist/Granum-<version>-x86_64.AppImage
 #
 # Needs: curl, tar, Node.js 20+ (to build the dashboard). Build on the oldest Linux you want
-# to support (the bundled Python needs glibc 2.17+; Qt 6 needs glibc 2.28+).
+# to support, then qualify the final artifact in a fresh desktop session.
 set -euo pipefail
 export PYTHONNOUSERSITE=1
 unset PYTHONPATH
@@ -13,7 +13,6 @@ unset PYTHONPATH
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PBS_TAG="${PBS_TAG:-20260901}"
 PY_FULL="${PY_FULL:-3.12.14}"
-PYSIDE="${PYSIDE:-PySide6-Essentials==6.10.* PySide6-Addons==6.10.*}"
 BUILD="$REPO/build/appimage"
 CACHE="$REPO/build/cache"
 APPDIR="$BUILD/Granum.AppDir"
@@ -45,9 +44,8 @@ WHEEL="$(ls "$BUILD"/wheel/granum-*.whl)"
 
 # 3. Everything Granum needs, into the bundled Python.
 say "installing granum and its dependencies"
-# shellcheck disable=SC2086
 "$PY" -m pip install --quiet --disable-pip-version-check --no-warn-script-location \
-  "$WHEEL[service,images,pandas]" $PYSIDE
+  "$WHEEL[service,images,pandas]"
 "$PY" -m pip uninstall --quiet -y build pyproject_hooks >/dev/null 2>&1 || true
 
 # 4. Trim what an app never uses.
@@ -56,21 +54,19 @@ PYLIB="$APPDIR/usr/python/lib/python${PY_FULL%.*}"
 rm -rf "$PYLIB"/{test,idlelib,tkinter,turtledemo,lib2to3,ensurepip/_bundled} "$APPDIR/usr/python/include" \
        "$APPDIR/usr/python/share" "$APPDIR"/usr/python/lib/{libtcl*,libtk*,tcl*,tk*,itcl*,thread*} 2>/dev/null || true
 find "$APPDIR/usr/python" -type d \( -name __pycache__ -o -name tests -o -name testing \) -prune -exec rm -rf {} + 2>/dev/null || true
-"$PY" "$REPO/packaging/linux/prune_qt.py" "$PYLIB/site-packages/PySide6"
 
 # Fail the build, not the user's first launch, if trimming broke anything.
 say "checking the bundle imports"
-PYTHONNOUSERSITE=1 "$PY" -c "import PySide6.QtWebEngineWidgets, PySide6.QtWebEngineCore, granum.service.app, granum.cli.window, pandas, pyarrow, PIL, fastapi, uvicorn; print('bundle imports ok')"
+PYTHONNOUSERSITE=1 "$PY" -c "import granum.service.app, granum.cli.desktop, pandas, pyarrow, PIL, fastapi, uvicorn; print('bundle imports ok')"
 "$PY" -I "$REPO/tools/smoke_package.py"
 
-# 5. Libraries Qt needs that desktop distributions do not always ship.
-for lib in libxcb-cursor.so.0 libxcb-icccm.so.4 libxcb-keysyms.so.1 libxcb-image.so.0 libxcb-render-util.so.0 libxcb-xkb.so.1 libxkbcommon-x11.so.0; do
-  found="$(ldconfig -p | awk -v l="$lib" '$1 == l && /x86-64/ && !seen {print $NF; seen = 1}')"
-  if [ -n "$found" ]; then cp -L "$found" "$APPDIR/usr/lib/"; else say "warning: $lib not found on the build machine"; fi
-done
+# 5. Stage the pinned Electron desktop and place Python inside its resources.
+"$PY" "$REPO/tools/desktop_runtime.py" --output "$APPDIR/usr/desktop" --platform linux --cache "$CACHE"
+mv "$APPDIR/usr/python" "$APPDIR/usr/desktop/resources/python"
+PY="$APPDIR/usr/desktop/resources/python/bin/python3"
 
 # 6. Precompile, since the AppImage is read-only at run time.
-"$PY" -m compileall -q -j 0 --invalidation-mode unchecked-hash "$APPDIR/usr/python/lib" >/dev/null || true
+"$PY" -m compileall -q -j 0 --invalidation-mode unchecked-hash "$APPDIR/usr/desktop/resources/python/lib" >/dev/null || true
 
 # 7. AppDir metadata and the image.
 install -m 755 "$REPO/packaging/linux/AppRun" "$APPDIR/AppRun"
@@ -84,5 +80,5 @@ fetch "https://github.com/AppImage/type2-runtime/releases/download/continuous/ru
 say "packing $(du -sh "$APPDIR" | cut -f1) into one file"
 ARCH=x86_64 "$CACHE/appimagetool" --appimage-extract-and-run --no-appstream --comp zstd \
   --runtime-file "$CACHE/runtime-x86_64" "$APPDIR" "$OUT" >/dev/null
-"$PY" -I "$REPO/tools/release_manifest.py" --wheel "$WHEEL" --version "$VERSION" --artifact "$OUT" >/dev/null
+"$PY" -I "$REPO/tools/release_manifest.py" --wheel "$WHEEL" --version "$VERSION" --artifact "$OUT" --desktop-runtime "$APPDIR/usr/desktop/resources/desktop-runtime.json" >/dev/null
 say "done: $OUT ($(du -h "$OUT" | cut -f1))"

@@ -8,8 +8,8 @@ workspace**: three linked panels that share one selection and one set of filters
 
 | Page | Address | What it shows |
 |---|---|---|
-| Projects | `#/` | Every project under the project root. Hover a row to rename (pencil) or delete (bin) a project |
-| Overview | `#/p/<project>` | Images, boxes, best mAP50, preflight findings needing attention, datasets |
+| Projects | `#/` | Project cards/list, recent-project launchpad, recorded-state next steps, search and pinning. Project menus provide rename and delete |
+| Overview | `#/p/<project>` | Images, boxes, latest recorded run metric, preflight findings, datasets and workflow shortcuts |
 | Datasets | `#/p/<project>/datasets` | Each dataset's sets and their version history, with *Train* and *Export* on every version |
 | Health | `#/p/<project>/health?dataset=<name>` | Whether a dataset is fit to train on: copies, leaks, outliers, class imbalance, findings and review, each judged against a stated threshold |
 | Images | `#/p/<project>/images?dataset=<name>` | Every image with its annotations. Review, edit and duplicate hunting are modes of this page |
@@ -20,6 +20,53 @@ workspace**: three linked panels that share one selection and one set of filters
 | Samples | `#/p/<project>/learning?url=<run>` | When each image was learned during a run |
 | Removed | `#/p/<project>/removed?dataset=<name>` | Deleted images, with a way to put them back |
 | Import | `#/import` | The import wizard |
+| Compute | `#/compute` | Install analysis tools, map their inputs, run them on exact dataset versions, and inspect jobs and results |
+
+## Compute
+
+Open **Compute** from the sidebar, command palette, or a dataset inspection workspace.
+The workspace shortcut preselects its project and source version. Install **Annotation metrics**,
+then choose a project and dataset version, map the annotations input, set parameters, and choose
+an output prefix. **Run analysis** opens Activity, where progress, errors, logs and cancellation
+are available. **Open result** opens the new immutable version; **Source version** returns to
+the original. New numeric columns can be filtered and plotted in the inspection workspace.
+
+Annotation metrics reports object counts, small-object counts, border touches and maximum box IoU.
+COCO crowd regions are excluded. Box overlap is a review signal, not measured occlusion. The tool
+accepts at most 2,000 individual boxes per image. Compute jobs accept 1–100,000 rows with 64 MiB
+input and output budgets, plus a 128 MiB uncompressed source-table budget and any stricter service
+limits; reduce the dataset if a budget is exceeded.
+
+**Failure slice analysis** compares observed error rates across a grouping column such as camera,
+condition or class. Map a boolean column where `true` means an error, and a string/integer category.
+The tool requires explicit outcome data; it does not infer correct labels from images. Use one
+model and evaluation split with independent samples. Up to 50 groups are compared against their
+remaining rows. The report shows counts, rates, adjusted uncertainty intervals and row-level
+evidence. A review candidate needs enough samples on both sides, the configured minimum rate gap,
+and separated intervals. Inspect the flagged version and confirm selected groups on fresh held-out
+data. Group association does not establish a cause or prove that the labels are wrong.
+
+**Automatic failure discovery** searches two mapped scalar features, numeric quartile thresholds,
+categorical values, missingness and optional two-feature interactions. Supply boolean errors, unique
+independent sample keys and a partition column containing exactly `discovery` or `confirmation`.
+All input mappings must be distinct. Numeric thresholds and candidate selection use discovery only;
+up to twelve frozen candidates are checked on confirmation data. Counts, adjusted Wilson intervals,
+withheld findings and omitted high-cardinality features remain visible. The derived version contains
+per-row evidence and review flags; source data stays unchanged.
+
+This tool catches repeated sample keys, not hidden correlations or leaked outcome features. Keep one
+frozen model/error definition, do not repeatedly tune on confirmation, and reserve fresh test data for
+final model evaluation. The [measured POC](readiness-poc.md) records both supported and withheld findings.
+
+Activity survives page reloads. Recent completed jobs and their result links survive service
+restarts. Unfinished jobs are marked **Interrupted** and need inspection before retrying; they do
+not automatically resume. Check or reinstall a damaged environment from Tools. Updating or
+uninstalling an environment preserves existing result versions.
+
+Shared-workspace administrators install, update, check and uninstall tools. Reviewers and
+administrators can run installed tools; other roles can inspect the catalogue and job history.
+Private catalogues and plugin authoring are described in [Service and CLI](service.md#compute-plugins)
+and [Python SDK](python-sdk.md#compute-plugin-sdk).
 
 ## Renaming a project
 
@@ -84,8 +131,7 @@ earlier ones. Missing inputs, division by zero and nonfinite results produce nul
 
 **Workflows** saves calculations, charts, filters, sorting and column layout in the
 browser. Export a workflow as JSON to move it to another browser; import validates
-the required columns before applying the setup. These are Granum workflow files;
-direct import of 3LC workflow JSON is not supported.
+the required columns before applying the setup.
 
 **Embeddings** offers PCA, UMAP and PaCMAP projections with two or three dimensions.
 Save pending edits first. A projection writes a new Table or analysis Run and leaves

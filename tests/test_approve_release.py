@@ -58,3 +58,18 @@ def test_a_build_that_cannot_be_vouched_for_is_refused(tmp_path):
     assert "not the file its checksum" in refused("changed", spoil=lambda f: (f / "Granum-0.1.0-Setup.exe").write_bytes(b"something else"))
     assert "found 0" in refused("one-platform", spoil=lambda f: (f / "Granum-0.1.0-x86_64.AppImage").unlink())
     assert "no manifest or checksum" in refused("bare", spoil=lambda f: (f / "Granum-0.1.0-Setup.exe.sha256").unlink())
+
+
+def test_installed_linux_package_is_preferred_and_cannot_fall_back_when_invalid(tmp_path):
+    build(tmp_path)
+    name = "granum_0.1.0_amd64.deb"
+    appimage = tmp_path / "Granum-0.1.0-x86_64.AppImage"
+    (tmp_path / name).write_bytes(appimage.read_bytes())
+    manifest = json.loads(appimage.with_name(appimage.name + ".manifest.json").read_text())
+    manifest["artifact"] = name
+    (tmp_path / f"{name}.manifest.json").write_text(json.dumps(manifest))
+    (tmp_path / f"{name}.sha256").write_text(f"{manifest['sha256']}  {name}\n")
+    assert describe(tmp_path)["files"]["linux"]["name"] == name
+    (tmp_path / name).write_bytes(b"changed installed package")
+    with pytest.raises(NotPublishable, match="not the file its checksum"):
+        describe(tmp_path)

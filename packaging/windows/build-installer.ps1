@@ -1,5 +1,5 @@
 # Build Granum for Windows as one installer: Python, every dependency, the dashboard and a
-# Chromium-based window (Qt WebEngine), packed by Inno Setup into Granum-<version>-Setup.exe.
+# Electron desktop, packed by Inno Setup into Granum-<version>-Setup.exe.
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build-installer.ps1
 #   ... -Wheel path\to\granum-0.1.0-py3-none-any.whl   (skip building the dashboard and wheel)
@@ -9,8 +9,7 @@
 param(
     [string]$Wheel = "",
     [string]$PbsTag = "20260901",
-    [string]$PyFull = "3.12.14",
-    [string]$PySide = "6.10.*"
+    [string]$PyFull = "3.12.14"
 )
 
 $ErrorActionPreference = "Stop"
@@ -82,7 +81,7 @@ Invoke-Checked $Py "-I" "$Repo\tools\release_manifest.py" --wheel $Wheel --versi
 # 3. Everything Granum needs, into the bundled Python.
 Say "installing granum and its dependencies"
 Invoke-Checked $Py -m pip install --quiet --disable-pip-version-check --no-warn-script-location `
-    "$Wheel[service,images,pandas]" "PySide6-Essentials==$PySide" "PySide6-Addons==$PySide"
+    "$Wheel[service,images,pandas]"
 # The Microsoft Visual C++ 2015-2022 runtime beside python.exe (the program folder, which Windows
 # always searches for DLLs). PyTorch and other add-on packages need it, and a fresh Windows may
 # not have it; installing Microsoft's redistributable would need administrator rights.
@@ -100,30 +99,32 @@ foreach ($extra in @("Lib\test", "Lib\idlelib", "Lib\tkinter", "Lib\turtledemo",
 Get-ChildItem -Path $pyRoot -Directory -Recurse -Include "__pycache__", "tests", "testing" -ErrorAction SilentlyContinue |
     Sort-Object { $_.FullName.Length } -Descending |
     ForEach-Object { if (Test-Path $_.FullName) { Remove-Item -Recurse -Force $_.FullName } }
-$tools = Join-Path $Build "tools"
-Invoke-Checked $Py -m pip install --quiet --disable-pip-version-check --upgrade --target $tools pefile
-$env:PYTHONPATH = $tools
-Invoke-Checked $Py "$Repo\packaging\windows\prune_qt.py" (Join-Path $pyRoot "Lib\site-packages\PySide6")
-Remove-Item Env:PYTHONPATH
 
 # Fail the build, not the user's first launch, if trimming broke anything.
 Say "checking the bundle imports"
-Invoke-Checked $Py -c "import PySide6.QtWebEngineWidgets, PySide6.QtWebEngineCore, granum.service.app, granum.cli.window, pandas, pyarrow, PIL, fastapi, uvicorn, pip; print('bundle imports ok')"
+Invoke-Checked $Py -c "import granum.service.app, granum.cli.desktop, pandas, pyarrow, PIL, fastapi, uvicorn, pip; print('bundle imports ok')"
 Invoke-Checked $Py "-I" "$Repo\tools\smoke_package.py"
 
 # 5. Precompile, so the first launch does not wait for bytecode.
 Invoke-Checked $Py -m compileall -q -j 0 (Join-Path $pyRoot "Lib")
 
-# 6. The launcher, icon and licence.
+# 6. The independently pinned desktop runtime, icon and licence.
 Say "making the launcher"
+$runtime = Join-Path $Build "electron"
+if (Test-Path $runtime) { Remove-Item -Recurse -Force $runtime }
+Invoke-Checked $Py "$Repo\tools\desktop_runtime.py" --output $runtime --platform win32 --cache $Cache
+Move-Item $pyRoot (Join-Path $runtime "resources\python")
+Remove-Item -Recurse -Force $App
+Move-Item $runtime $App
+$pyRoot = Join-Path $App "resources\python"
+$Py = Join-Path $pyRoot "python.exe"
+Copy-Item "$Repo\packaging\windows\granum.cmd" "$App\granum.cmd"
+Copy-Item "$Repo\packaging\windows\granum-terminal.cmd" "$App\granum-terminal.cmd"
 $ico = Join-Path $App "granum.ico"
 Invoke-Checked $Py -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2], sizes=[(16,16),(20,20),(24,24),(32,32),(40,40),(48,48),(64,64),(128,128),(256,256)])" `
     "$Repo\src\granum\assets\granum-256.png" $ico
 Copy-Item "$Repo\LICENSE" (Join-Path $App "LICENSE.txt")
-# Granum.exe is the windowed Python (no console) under Granum's name and icon, so the taskbar,
-# Task Manager and "Open with" show Granum rather than Python.
-$launcher = Join-Path $pyRoot "Granum.exe"
-Copy-Item (Join-Path $pyRoot "pythonw.exe") $launcher
+$launcher = Join-Path $App "Granum.exe"
 $rcedit = Get-Cached "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" "rcedit-x64.exe"
 Invoke-Checked $rcedit $launcher --set-icon $ico --set-version-string FileDescription "Granum" `
     --set-version-string ProductName "Granum" --set-version-string CompanyName "Granum" `
@@ -143,5 +144,5 @@ $size = "{0:N0} MB" -f ((Get-ChildItem -Recurse -File $App | Measure-Object Leng
 Say "packing $size into the installer"
 Invoke-Checked $iscc /Q "/DAppVersion=$Version" "/DSourceDir=$App" "/DOutputDir=$Repo\dist" "$Repo\packaging\windows\granum.iss"
 $out = Join-Path $Repo "dist\Granum-$Version-Setup.exe"
-Invoke-Checked $Py "-I" "$Repo\tools\release_manifest.py" --wheel $Wheel --version $Version --artifact $out
+Invoke-Checked $Py "-I" "$Repo\tools\release_manifest.py" --wheel $Wheel --version $Version --artifact $out --desktop-runtime "$App\resources\desktop-runtime.json"
 Say ("done: $out ({0:N0} MB)" -f ((Get-Item $out).Length / 1MB))

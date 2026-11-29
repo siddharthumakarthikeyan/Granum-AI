@@ -79,8 +79,9 @@ export function ProjectOverview({ project }: { project: string }) {
   const score = [{ key: "map50", label: "mAP50" }, { key: "mean_iou", label: "Mean IoU" },
     { key: "accuracy", label: "Accuracy" }, { key: "macro_f1", label: "Macro F1" }]
     .find((candidate) => runs.some((run) => metric(run, candidate.key) !== null)) ?? { key: "map50", label: "mAP50" };
-  const ranked = [...runs].sort((a, b) => (metric(b, score.key) ?? -1) - (metric(a, score.key) ?? -1));
-  const best = ranked[0] && metric(ranked[0], score.key) !== null ? ranked[0] : null;
+  // Different runs may use different evaluation data. A latest observation is
+  // useful here; ranking them as "best" would imply comparability we haven't checked.
+  const latestScored = byRecent.find((run) => run.status !== "running" && metric(run, score.key) !== null);
   const hasHistory = runs.some((run) => run.history?.some((epoch) =>
     ["accuracy", "macro_f1", "mean_iou", "pixel_accuracy", "train_loss", "map50", "map50_95", "recall", "precision", "val_box_loss", "train_box_loss"]
       .some((key) => typeof epoch[key] === "number")));
@@ -119,13 +120,14 @@ export function ProjectOverview({ project }: { project: string }) {
         <DashboardMetric label="Images" value={formatNumber(images)} detail={`Across ${plural(live.length, "active split")}`} icon="images" />
         <DashboardMetric label="Annotated objects" value={formatNumber(boxes)} detail={plural(classes, "class", "classes")} icon="target" />
         <DashboardMetric label="Runs" value={formatNumber(runs.length)} detail={training ? "Training in progress" : "Recorded experiments"} icon="runs" />
-        <DashboardMetric label={`Best ${score.label}`} value={best ? metric(best, score.key)!.toFixed(3) : "—"}
-          detail={best ? best.name : "Available after evaluation"} icon="target" accent />
+        <DashboardMetric label={`Latest ${score.label}`} value={latestScored ? metric(latestScored, score.key)!.toFixed(3) : "—"}
+          detail={latestScored ? latestScored.name : "Available after evaluation"} icon="target" accent />
       </dl>
       {datasets.length > 0 && <nav className="project-workflow" aria-label="Project workflow">
         <a href={routeHref({ name: "images", project, review: true })}><span className="workflow-icon"><Icon name="review" size={19} /></span><span><strong>Review images</strong><span>Inspect and refine labels</span></span><Icon name="chevron" size={15} /></a>
         <a href={routeHref({ name: "datasets", project })}><span className="workflow-icon"><Icon name="datasets" size={19} /></span><span><strong>Dataset versions</strong><span>Prepare your training data</span></span><Icon name="chevron" size={15} /></a>
-        <a href={routeHref({ name: "runs", project })}><span className="workflow-icon"><Icon name="runs" size={19} /></span><span><strong>Explore runs</strong><span>Follow model performance</span></span><Icon name="chevron" size={15} /></a>
+        <a href={routeHref({ name: "health", project })}><span className="workflow-icon"><Icon name="shield" size={19} /></span><span><strong>Data health</strong><span>Check quality and coverage</span></span><Icon name="chevron" size={15} /></a>
+        <a href={routeHref({ name: "compute", project })}><span className="workflow-icon"><Icon name="chart" size={19} /></span><span><strong>Compute insights</strong><span>Analyze errors and annotations</span></span><Icon name="chevron" size={15} /></a>
       </nav>}
 
       <div className="overview-content">
@@ -263,7 +265,7 @@ export function ProjectOverview({ project }: { project: string }) {
             <section className="section">
               <div className="section-head">
                 <h2 className="section-title">Runs</h2>
-                <span className="faint small">ranked by {score.label}</span>
+                <span className="faint small">Latest recorded runs</span>
                 <a href={routeHref({ name: "runs", project })} className="section-link">All runs</a>
               </div>
               <div className="data-table-wrap">
@@ -276,7 +278,7 @@ export function ProjectOverview({ project }: { project: string }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {(ranked.length ? ranked : byRecent).slice(0, 6).map((run) => {
+                    {byRecent.slice(0, 6).map((run) => {
                       const map50 = metric(run, score.key);
                       return (
                         <tr key={run.url} className="clickable" onClick={() => navigate({ name: "run", project, url: run.url })}>
@@ -285,7 +287,7 @@ export function ProjectOverview({ project }: { project: string }) {
                             <span className="cell-sub">{[String(run.parameters?.model ?? run.parameters?.framework ?? ""), formatWhen(run.created)].filter(Boolean).join(" · ")}</span>
                           </td>
                           <td><RunStatus status={run.status} epochs={run.epochs} total={run.parameters?.epochs} /></td>
-                          <td className={`num strong${run === best ? " value-best" : ""}`}>{map50 !== null ? map50.toFixed(3) : "—"}</td>
+                          <td className="num strong">{map50 !== null ? map50.toFixed(3) : "—"}</td>
                         </tr>
                       );
                     })}

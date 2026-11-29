@@ -1,0 +1,13 @@
+{
+  "name": "granum-desktop",
+  "productName": "Granum",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Granum desktop workspace for data and model development",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.cjs"
+  },
+  "devDependencies": { "electron": "45.0.0" }
+}

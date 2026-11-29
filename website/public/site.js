@@ -236,6 +236,11 @@
       "Run it: <code>./Granum-*.AppImage</code>. It adds Granum to your applications menu.",
     ],
   };
+  const DEB_STEPS = [
+    "Install the downloaded .deb with your software installer, or run <code>sudo apt install ./granum_&lt;version&gt;_amd64.deb</code> using its exact filename.",
+    "Open Granum from your applications menu. For terminal workflows, run <code>granum --help</code>.",
+    "Before an upgrade, finish or cancel active jobs, close Granum, then run <code>granum app stop</code>.",
+  ];
 
   const fileName = (url) => {
     try {
@@ -295,7 +300,8 @@
     if (any && downloads[chosen]) {
       const list = document.createElement("ol");
       list.className = "install";
-      for (const step of STEPS[chosen] || []) {
+      const instructions = chosen === "linux" && fileName(downloads[chosen]).endsWith(".deb") ? DEB_STEPS : STEPS[chosen] || [];
+      for (const step of instructions) {
         const item = document.createElement("li");
         item.innerHTML = step; // fixed text from above, never user input
         list.append(item);

@@ -31,10 +31,12 @@ from granum.formats._common import (
     clean_number,
     geometry_column,
     image_column,
+    image_reference,
     kept_rows,
     place_image,
     root_producer,
 )
+from granum.formats.coco_contract import read_coco, structural_problems, valid_bbox
 
 BOX_COLUMN = "bbs"
 IMAGE_EXTRA_COLUMN = "coco_image"
@@ -60,8 +62,8 @@ def table_from_coco(
     """
     source = Url(annotations)
     try:
-        coco = json.loads(source.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
+        coco = read_coco(source)
+    except (OSError, ValueError, RecursionError) as exc:
         raise TableError(f"could not read COCO annotations from {source}: {exc}") from exc
     return table_from_coco_data(
         coco,
@@ -101,6 +103,9 @@ def table_from_coco_data(
     whose images were gathered from more than one folder (a re-cut split, say).
     """
     source = Url(source)
+    problems = structural_problems(coco)
+    if problems:
+        raise TableError("Invalid COCO structure: " + "; ".join(problems))
     for key in ("images", "annotations", "categories"):
         if key not in coco:
             raise TableError(f"{source} is not COCO detection data: no {key!r} key")
@@ -112,6 +117,8 @@ def table_from_coco_data(
 
     by_image: dict[int, list[dict[str, Any]]] = {}
     for annotation in coco["annotations"]:
+        if not valid_bbox(annotation.get("bbox")):
+            raise TableError(f"annotation {annotation.get('id')} needs a finite bbox [x, y, width, height] with nonnegative size")
         by_image.setdefault(int(annotation["image_id"]), []).append(annotation)
 
     # Box-only exports carry "segmentation": [] on every annotation. Storing that per box
@@ -128,6 +135,8 @@ def table_from_coco_data(
 
     images, image_ids, boxes, extras = [], [], [], []
     known_ids = {int(i["id"]) for i in coco["images"]}
+    if len(known_ids) != len(coco["images"]):
+        raise TableError("Repeated image IDs are ambiguous; run import preflight to resolve them explicitly")
     orphans = [a["id"] for a in coco["annotations"] if int(a["image_id"]) not in known_ids]
     if orphans:
         raise TableError(f"{len(orphans)} annotation(s) refer to images not in the file, e.g. id {orphans[0]}")
@@ -159,7 +168,7 @@ def table_from_coco_data(
                 instance["coco_extra"] = json.dumps(extra, separators=(",", ":")) if extra else None
             instances.append(instance)
         home = Url(image_folders[image_id]) if image_folders and image_id in image_folders else folder
-        images.append(str(home / image["file_name"]))
+        images.append(str(image_reference(home, image["file_name"])))
         image_ids.append(image_id)
         boxes.append({"width": float(image["width"]), "height": float(image["height"]), "instances": instances})
         extras.append(json.dumps({k: v for k, v in image.items() if k not in _IMAGE_KNOWN}, separators=(",", ":")))

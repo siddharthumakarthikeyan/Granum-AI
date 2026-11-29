@@ -14,8 +14,8 @@ pip install -e ".[dev,service,images,pandas]"
 cd web && npm ci && cd ..
 ```
 
-With an editable install, restart the background service to load Python changes:
-`systemctl --user restart granum`. Rebuild the dashboard with `cd web && npm run build`
+With an editable install, finish active jobs, run `granum app stop`, then reopen Granum to load Python changes.
+Rebuild the dashboard with `cd web && npm run build`
 (no restart needed; the service serves the files directly).
 
 Optional, for training features: `pip install ultralytics rfdetr` and a CUDA build of PyTorch.
@@ -51,7 +51,8 @@ cd web && npm ci && npm run build && cd ..     # writes src/granum/service/stati
 pip install build && python -m build            # wheel includes the dashboard
 ```
 
-The `desktop` extra (`pywebview`) provides the standalone window; `granum open --browser` works without it.
+The Electron shell lives in `desktop/` and is packaged independently of Python. The `desktop` pip extra
+is retained as an empty compatibility extra; it no longer installs Qt or pywebview. See [Desktop setup](desktop.md).
 
 `hatch_build.py` builds the dashboard automatically when a wheel is built without it, so
 `pip install .` and `pip install git+https://...` produce a complete app when Node.js is available.
@@ -61,17 +62,21 @@ Without npm the package still builds and the service serves the API only.
 
 ```bash
 packaging/linux/build-appimage.sh      # -> dist/Granum-<version>-x86_64.AppImage
+bash packaging/linux/build-deb.sh      # -> dist/granum_<version>_amd64.deb
 ```
 
 The script downloads a relocatable CPython ([python-build-standalone](https://github.com/astral-sh/python-build-standalone)),
-builds the dashboard and the wheel, installs Granum with its dependencies and PySide6 (Qt WebEngine, LGPL)
-into that Python, trims unused Qt modules (`prune_qt.py`), checks that everything imports, bundles the xcb
-libraries Qt needs, precompiles, and packs the result with appimagetool. Downloads are cached in `build/cache`.
-Build on the oldest distribution you support (CI uses Ubuntu 22.04 with a desktop set of graphics and display libraries installed, so the build can check the window imports).
+builds the dashboard and wheel, checks installed core imports, and stages the pinned Electron runtime
+after verifying its upstream SHA-256. Python lives in `resources/python`; the shell lives in `resources/app`.
+Downloads are cached in `build/cache`. The `.deb` reuses that staged runtime and declares its host library
+dependencies. Its Chromium sandbox helper is installed with package-manager-owned permissions. No
+sandbox-disabling flags are used. CI builds against Ubuntu 22.04; each advertised desktop version still
+requires its own qualification.
 
 Inside the app, `AppRun` sets `GRANUM_BUNDLED=1` and ignores the user's Python packages, then runs
-`python -m granum open` (or `python -m granum <args>`). `granum open` installs the app on first launch
-(`granum.cli.desktop`), starts the service from the installed copy and shows the Qt window (`granum.cli.window`).
+the Electron shell when invoked without arguments, or the bundled `python -m granum <args>` for terminal
+commands. The shell starts the Python engine headlessly. The AppImage's existing first-launch registration
+uses `granum.cli.desktop`; the installed `.deb` provides `/usr/bin/granum` and its application-menu entry.
 
 Test a build offline in an empty home, without touching your own service:
 
@@ -81,9 +86,9 @@ env GRANUM_NO_SYSTEMD=1 GRANUM_SERVICE_PORT=8031 XDG_CONFIG_HOME=/tmp/g/config X
     unshare -rn sh -c 'ip link set lo up && ./dist/Granum-*.AppImage'
 ```
 
-`unshare -rn` removes network access for the app (loopback stays available once `lo` is up). This is how
-the release was verified: service, dashboard, a full COCO import with image checks, thumbnails and review
-all work with no network.
+That network-isolation rehearsal needs a host permitting namespaces. It has **not** qualified the new
+Electron desktop. On hosts that restrict Chromium's user-namespace sandbox, use the installed `.deb`
+in a normal desktop session; do not disable the sandbox to make a portable build launch.
 
 `GRANUM_NO_SYSTEMD=1` keeps the test away from your real `granum.service`.
 
@@ -98,7 +103,7 @@ all work with no network.
 
 ### Builds and the website's download
 
-`.github/workflows/release-linux.yml` builds the AppImage and `.github/workflows/release-windows.yml` the
+`.github/workflows/release-linux.yml` builds the `.deb` and AppImage and `.github/workflows/release-windows.yml` the
 Setup.exe, each after the same checks have passed:
 
 - on every push or merge to `main`, kept as the **build of main**, replacing the one before:

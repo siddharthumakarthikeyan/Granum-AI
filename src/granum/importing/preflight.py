@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import math
 import random
 import re
@@ -39,12 +38,16 @@ from typing import Any
 
 from granum.core.url import Url
 from granum.errors import GranumError
+from granum.formats._common import image_reference
+from granum.formats.coco_contract import read_coco, structural_problems, valid_bbox
 
 PREFLIGHT_VERSION = 1
 MAX_EXAMPLES = 12
 MEDIA_MODES = ("full", "sample", "none")
 SAMPLE_SIZE = 200
-MEDIA_WORKERS = 8
+MEDIA_WORKERS = 4
+MAX_MEDIA_BYTES = 64 * 1024 * 1024
+MAX_MEDIA_PIXELS = 40_000_000
 CROWDED_BOXES = 300
 
 SEVERITIES = ("block", "warn", "info")
@@ -144,6 +147,7 @@ class MediaResult:
     sha1: str | None = None
     bytes: int = 0
     error: str | None = None
+    unchecked: bool = False
 
 
 @dataclass
@@ -190,18 +194,25 @@ class PreflightReport:
 def _parse(source: Source) -> tuple[ParsedSplit | None, list[Finding]]:
     url = Url(source.annotations)
     try:
-        coco = json.loads(url.read_text())
+        coco = read_coco(url)
     except FileNotFoundError:
         return None, [_fatal(source, f"{url} does not exist.")]
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         return None, [_fatal(source, f"{url} could not be read as JSON: {exc}")]
     if not isinstance(coco, dict):
         return None, [_fatal(source, f"{url} holds a JSON {type(coco).__name__}, not a COCO object.")]
     missing = [k for k in ("images", "annotations", "categories") if not isinstance(coco.get(k), list)]
     if missing:
         return None, [_fatal(source, f"{url} has no {', '.join(repr(k) for k in missing)} list, so it is not COCO detection data.")]
+    problems = structural_problems(coco)
+    if problems:
+        return None, [_fatal(source, "Invalid COCO structure: " + "; ".join(problems))]
 
     findings: list[Finding] = []
+    if not coco["images"]:
+        findings.append(Finding(code="images.empty", severity="warn", title=f"The {source.split} split has no images",
+                                detail="An empty split cannot supply samples for training or evaluation.",
+                                count=1, unit="splits", splits={source.split: 1}))
     images: list[dict[str, Any]] = []
     image_by_id: dict[int, dict[str, Any]] = {}
     duplicate_ids: list[dict[str, Any]] = []
@@ -261,23 +272,37 @@ def _fatal(source: Source, detail: str) -> Finding:
 
 def _inspect_media(url: Url, want_hash: bool) -> MediaResult:
     try:
-        data = url.read_bytes()
+        with url.fs.open(url.path, "rb") as stream:
+            data = stream.read(MAX_MEDIA_BYTES + 1)
     except FileNotFoundError:
         return MediaResult(exists=False)
     except (OSError, ValueError) as exc:
         return MediaResult(exists=False, error=str(exc))
     result = MediaResult(exists=True, bytes=len(data))
+    if len(data) > MAX_MEDIA_BYTES:
+        result.unchecked = True
+        result.error = f"Image exceeds the {MAX_MEDIA_BYTES // 1024 // 1024} MiB compressed-file checking budget."
+        return result
     if want_hash:
         result.sha1 = hashlib.sha1(data).hexdigest()
     try:
         from PIL import Image
     except ImportError:  # pragma: no cover - optional extra
-        result.readable = True
+        result.unchecked = True
+        result.error = "Image decoding requires Pillow; install Granum's images extra before checking media."
         return result
     try:
         with Image.open(io.BytesIO(data)) as image:
             result.width, result.height = image.size
+            if image.width * image.height > MAX_MEDIA_PIXELS:
+                result.unchecked = True
+                result.error = f"Image exceeds the {MAX_MEDIA_PIXELS:,}-pixel decoding budget."
+                return result
             image.verify()
+        # JPEG verify() checks headers but may accept a truncated pixel stream.
+        # Decode the first image frame before claiming the media is readable.
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
         result.readable = True
     except Exception as exc:  # noqa: BLE001 - any decoder failure means unreadable
         result.error = f"{type(exc).__name__}: {exc}"
@@ -296,7 +321,7 @@ def _check_media(
         if mode == "sample" and len(images) > SAMPLE_SIZE:
             images = random.Random(0).sample(images, SAMPLE_SIZE)
         for image in images:
-            jobs.append((split, int(image["id"]), data.source.image_folder / str(image["file_name"])))
+            jobs.append((split, int(image["id"]), image_reference(data.source.image_folder, image["file_name"])))
 
     results: dict[str, dict[int, MediaResult]] = defaultdict(dict)
     total = len(jobs)
@@ -330,7 +355,7 @@ def _example(split: str, folder: Url, image: dict[str, Any] | None, annotation: 
              categories: dict[int, str] | None = None, **extra: Any) -> dict[str, Any]:
     out: dict[str, Any] = {"split": split}
     if image is not None:
-        out["image"] = str(folder / str(image["file_name"]))
+        out["image"] = str(image_reference(folder, image["file_name"]))
         out["file_name"] = image["file_name"]
         out["width"] = image.get("width")
         out["height"] = image.get("height")
@@ -383,6 +408,7 @@ def run_preflight(
     media: str = "full",
     progress: Progress | None = None,
     cancel: threading.Event | None = None,
+    validate_media: Callable[[Url], None] | None = None,
 ) -> PreflightReport:
     """Inspect COCO detection splits and report what an import would get wrong."""
     sources = list(sources)
@@ -418,6 +444,14 @@ def run_preflight(
     if not parsed:
         report.summary = {"images": 0, "boxes": 0, "splits": []}
         return report
+
+    # Authorize every reference before media workers can open files. This also
+    # runs for metadata-only preflight: unchecked references must not be published
+    # and become readable later through thumbnails, training or export.
+    if validate_media is not None:
+        for data in parsed.values():
+            for item in data.images:
+                validate_media(image_reference(data.source.image_folder, item["file_name"]))
 
     progress("Checking annotations", 0, 1)
     _check_categories(report)
@@ -581,8 +615,8 @@ def _check_annotations(report: PreflightReport) -> None:
                     unknown.add(split, _example(split, folder, image, annotation, names))
                     continue
                 box = annotation.get("bbox")
-                if not (isinstance(box, list) and len(box) == 4 and all(_number(v) is not None for v in box)):
-                    invalid.add(split, _example(split, folder, image, annotation, names, reason="bbox is not four numbers"))
+                if not valid_bbox(box):
+                    invalid.add(split, _example(split, folder, image, annotation, names, reason="bbox must be four finite numbers with nonnegative size and finite area"))
                     continue
                 x, y, w, h = (float(v) for v in box)
                 if w < 0 or h < 0:
@@ -689,13 +723,15 @@ def _check_annotations(report: PreflightReport) -> None:
 
 
 def _check_media_findings(report: PreflightReport) -> None:
-    missing, unreadable, mismatch = _Collector(), _Collector(), _Collector()
+    missing, unreadable, mismatch, unchecked = _Collector(), _Collector(), _Collector(), _Collector()
     for split, results in report.media.items():
         data = report.parsed[split]
         folder = data.source.image_folder
         for image_id, result in results.items():
             image = data.image_by_id[image_id]
-            if not result.exists:
+            if result.unchecked:
+                unchecked.add(split, _example(split, folder, image, reason=result.error))
+            elif not result.exists:
                 missing.add(split, _example(split, folder, image))
             elif not result.readable:
                 unreadable.add(split, _example(split, folder, image, reason=result.error))
@@ -706,6 +742,12 @@ def _check_media_findings(report: PreflightReport) -> None:
                 mismatch.add(split, _example(split, folder, image, file_width=result.width, file_height=result.height))
 
     sampled = " (in the sampled images)" if report.media_mode == "sample" else ""
+    if unchecked:
+        report.findings.append(Finding(
+            code="media.unchecked", severity="block", title=f"Media checks could not complete{sampled}",
+            detail="A resource limit or missing decoder prevented verification. Resolve the reported limit or dependency before importing; these files are not classified as corrupt or silently excluded.",
+            count=unchecked.count, unit="images", splits=dict(unchecked.splits), examples=unchecked.examples,
+        ))
     if missing:
         report.findings.append(Finding(
             code="media.missing", severity="block",
@@ -866,7 +908,7 @@ def _check_groups(report: PreflightReport) -> None:
 def _number(value: Any) -> float | None:
     if isinstance(value, bool):
         return None
-    if isinstance(value, (int, float)) and math.isfinite(value):
+    if isinstance(value, (int, float)) and abs(value) <= 1.7976931348623157e308 and math.isfinite(value):
         return value
     return None
 
@@ -889,7 +931,7 @@ def _summarize(report: PreflightReport) -> dict[str, Any]:
         for annotations in data.annotations_by_image.values():  # noqa: F402
             for annotation in annotations:
                 box = annotation.get("bbox")
-                if isinstance(box, list) and len(box) == 4 and all(_number(v) is not None for v in box):
+                if valid_bbox(box):
                     w, h = float(box[2]), float(box[3])
                     if w > 0 and h > 0:
                         sides.append(math.sqrt(w * h))

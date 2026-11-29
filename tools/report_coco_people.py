@@ -30,7 +30,7 @@ def main():
     delta = detection["selection_effect"]["mean_ap_delta"] * 100
     report = {
         "recorded_on": args.date,
-        "decision": "Core image pilot workflows exercised on real data. Accuracy improvement and superiority over 3LC are not established.",
+        "decision": "Core image pilot workflows exercised on real data. Accuracy improvement is not established.",
         "dataset": {"name": "Official COCO 2017 person, image-license-filtered CC BY 2.0 subset", "images": len(manifest["images"]),
                     "splits": manifest["splits"], "manifest": str(root / "manifest.json"), "manifest_sha256": digest(root / "manifest.json"),
                     "license_selection": "Only COCO image license id 4 (CC BY 2.0); all original image source, Flickr, license and file SHA256 records retained.",
@@ -75,7 +75,7 @@ def main():
             {"claim": "Mask/pose analysis and SAM proposals", "result": "bounded verification", "evidence": "Real GPU inference and stored task metrics; editor and proposal recovery tested in a browser with deterministic model responses."},
             {"claim": "Embeddings and reusable 3D projections", "result": "bounded verification", "evidence": "512-dimensional learned ResNet features, 200-image PCA reference reused on 80 test images; saved coordinates and identity preserved. Interactive rendering separately tested."},
             {"claim": "Better accuracy after this selection recipe", "result": "not supported", "evidence": f"Mean delta {delta:.4f} AP points across three paired seeds."},
-            {"claim": "Faster annotation, reduced human effort, better than 3LC", "result": "not measured", "evidence": "No timed human study and no matched 3LC execution."},
+            {"claim": "Faster annotation and reduced human effort", "result": "not measured", "evidence": "No timed human study."},
             {"claim": "Full platform parity or production scale", "result": "not established", "evidence": "Plugin SDK/managed environments, SAML, point clouds, retrieval operators, broad GPU/distributed frameworks and large-scale qualification remain."},
         ],
         "environment": {"gpu": detection["hardware"], "torch": detection["torch"], "cuda": detection["cuda"], "packages": str(root / "environment.txt"),
@@ -90,7 +90,7 @@ def main():
                       ".venv/bin/python tools/report_coco_people.py --root <new-root>"],
         "sources": {"official_dataset": "https://cocodataset.org/#download", "dataset_terms": "https://github.com/cocodataset/cocodataset.github.io/blob/master/dataset/termsofuse.htm",
                     "image_license": "https://creativecommons.org/licenses/by/2.0/", "crowdhuman_terms": "https://www.crowdhuman.org/download.html",
-                    "evaluation": "https://cocodataset.org/dataset/detection-eval.htm", "3lc_platform": "https://3lc.ai/platform/", "3lc_docs": "https://docs.3lc.ai/3lc/latest/introduction.html"},
+                    "evaluation": "https://cocodataset.org/dataset/detection-eval.htm"},
     }
     report["model_weights_sha256"] = {name: digest(Path(name)) for name in ["yolo11n.pt", "yolo11n-seg.pt", "yolo11n-pose.pt", "mobile_sam.pt", "sam2.1_t.pt"]}
     import matplotlib
@@ -115,7 +115,7 @@ def main():
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(axis="y", alpha=.15)
     ax.set_title("COCO person · 500 test images · three paired seeds\n3 epochs and 500 training images per fine-tuned run", loc="left", pad=14)
-    fig.supxlabel("CC BY image subset; not full COCO or a 3LC head-to-head.\nPretrained reference has 80 classes; fine-tuned heads have 1 class.", fontsize=9)
+    fig.supxlabel("CC BY image subset; not full COCO.\nPretrained reference has 80 classes; fine-tuned heads have 1 class.", fontsize=9)
     figure = root / "results/detection-comparison.png"
     fig.savefig(figure, dpi=160)
     plt.close(fig)

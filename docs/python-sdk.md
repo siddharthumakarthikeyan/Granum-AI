@@ -297,6 +297,42 @@ dataset's `removed` or `isolated` set, writing new versions of both.
 
 ## Examples
 
+### Compute plugin SDK
+
+A compute plugin exports `run(context: granum_compute_sdk.Context) -> Result`. It imports the small
+dependency-free `granum_compute_sdk` package rather than the host application. `context.samples`
+contains `Sample(id, values)` records: IDs are source row positions, and `values` uses the input
+aliases declared by the manifest. `context.parameters` contains validated parameters and defaults;
+`context.source` contains the source URL, project and mapped schemas.
+
+Return `Result(sample_ids, columns, summary)`. Return every source ID exactly once, even if the
+worker processes rows in a different order. Each column must have one value per returned ID and
+match a declared `integer`, `number`, `boolean` or `string` output. Granum restores source order
+before publishing. Integers must fit int64; numbers must be finite and fit float32; nulls are not
+accepted by this protocol. `context.progress(done, total, phase)` reports progress to the job log.
+
+An executable external example is included:
+
+```bash
+python examples/09_compute_plugin.py /tmp/granum-example-catalogue
+GRANUM_COMPUTE_CATALOGS=/tmp/granum-example-catalogue/catalogue.json granum service
+```
+
+The example builds a pinned wheel and catalogue offline. Install **Robust numeric outliers** from
+Compute, map a float32 or int64 metric column, and run it. Its score is
+`0.67448975 * abs(value - median) / median_absolute_deviation`; values above the configured threshold
+become review candidates. Compare values collected under the same evaluation settings. Zero median
+absolute deviation fails explicitly because the normalized score is undefined. An outlier is not
+proof of a label error or a promise of better model accuracy.
+
+The version-1 manifest declares an ID, semantic version, title, description, `module:function`
+entry point, accepted input schema kinds, parameter definitions, scalar output types and pinned
+wheel URLs. Use the example's generated `catalogue.json` as a complete template. All dependencies
+must be included as wheels; the host supplies `granum-compute-sdk` itself. See
+[compute operations](service.md#compute-plugins) for trust, roles, limits and recovery.
+
+### Other examples
+
 | Script | What it shows |
 |---|---|
 | `examples/01_tables_and_revisions.py` | Tables, versions, lineage |
@@ -307,5 +343,6 @@ dataset's `removed` or `isolated` set, writing new versions of both.
 | `examples/06_retrain_on_latest.py` | Retrain on corrected data and compare with a 95% interval |
 | `examples/07_detection_yolo.py` | COCO128 with YOLO and per-box metrics |
 | `examples/08_aerial_pipeline.py` | Import, select, train, review and retrain on a real aerial dataset |
+| `examples/09_compute_plugin.py` | Build and install an external numeric-outlier plugin with an offline catalogue |
 
 On 10k CIFAR-10 images and 8 epochs, the 50 highest-loss samples in `05` held 45 of the planted errors.

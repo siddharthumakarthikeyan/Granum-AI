@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Any
 
 WEB_INPUTS = ("src", "public", "scripts", "package.json", "package-lock.json", "tsconfig.json", "vite.config.ts")
+BUILD_INPUTS = ("pyproject.toml", "hatch_build.py", "build_provenance.py", "packaging", "desktop", "tools/desktop_runtime.py")
+BUILD_EXCLUDES = ("desktop/node_modules", "desktop/.runtime")
+DESKTOP_EXCLUDES = ("node_modules", ".runtime", "test", "package-lock.json")
 
 
 def digest(entries: list[tuple[str, bytes]]) -> str:
@@ -85,8 +88,28 @@ def create_manifest(root: Path, version: str) -> dict[str, Any]:
         "channel": "licensed-alpha" if enforced else "unrestricted-alpha",
         "licensing_enforced": enforced, "dashboard": stamp,
         "package_sha256": tree_hash(package, exclude=("_build.json", "service/static")),
-        "build_inputs_sha256": tree_hash(root, ("pyproject.toml", "hatch_build.py", "build_provenance.py", "packaging")),
+        "build_inputs_sha256": tree_hash(root, BUILD_INPUTS, exclude=BUILD_EXCLUDES),
     }
+
+
+def verify_source(manifest: dict[str, Any], root: Path) -> None:
+    """A reused wheel must match the source used to assemble its desktop shell."""
+    if (manifest.get("build_inputs_sha256") != tree_hash(root, BUILD_INPUTS, exclude=BUILD_EXCLUDES)
+            or manifest.get("package_sha256") != tree_hash(root / "src/granum", exclude=("_build.json", "service/static"))
+            or (manifest.get("dashboard") or {}).get("source_sha256") != tree_hash(root / "web", WEB_INPUTS)):
+        raise ValueError("Wheel source differs from the current desktop/backend source. Rebuild the wheel before packaging.")
+
+
+def verify_desktop_runtime(path: Path, root: Path, version: str) -> dict[str, Any]:
+    report = json.loads(path.read_text())
+    package = json.loads((root / "desktop/package.json").read_text())
+    actual_shell = tree_hash(path.parent / "app")
+    if (package["version"] != version or report.get("electron") != package["devDependencies"]["electron"]
+            or report.get("arch") != "x64" or report.get("platform") not in {"linux", "win32"}
+            or report.get("shell_sha256") != actual_shell
+            or actual_shell != tree_hash(root / "desktop", exclude=DESKTOP_EXCLUDES)):
+        raise ValueError("The staged desktop runtime does not match the current source/version; restage it before packaging.")
+    return report
 
 
 def verify_wheel(path: Path, *, version: str | None = None, revision: str | None = None) -> dict[str, Any]:

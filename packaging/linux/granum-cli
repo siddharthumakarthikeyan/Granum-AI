@@ -1,0 +1,9 @@
+#!/bin/sh
+export GRANUM_DESKTOP_EXECUTABLE=/opt/granum/granum
+export GRANUM_BUNDLED=1
+export PYTHONNOUSERSITE=1
+unset PYTHONHOME PYTHONPATH
+if [ "$#" -eq 0 ] || { [ "$#" -eq 1 ] && [ "$1" = "open" ]; }; then
+  exec /opt/granum/granum
+fi
+exec /opt/granum/resources/python/bin/python3 -m granum "$@"

@@ -31,8 +31,8 @@ class HealthPolicy:
     #: ...or fewer than this share of the largest class, which is the same problem told
     #: from the other end: an imbalance the loss will quietly ignore.
     rare_share: float = 0.02
-    #: A held-out set smaller than this measures a model to roughly one percent, which is
-    #: coarser than the differences teams try to read from it.
+    #: Minimum count for exploratory evaluation, not a claim about statistical precision.
+    #: Required sample size depends on the metric, class support and desired uncertainty.
     min_holdout: int = 100
     #: Repeats above this share of a set are worth removing before training.
     duplicate_share: float = 0.01
@@ -106,7 +106,7 @@ def report(summary: Mapping[str, Any], policy: HealthPolicy = HealthPolicy()) ->
 
     # -- is there a set to measure with at all --------------------------------------
     holdout = {name: n for name, n in sets.items() if name not in ("train", "removed", "isolated")}
-    if not holdout:
+    if not holdout or not any(count > 0 for count in holdout.values()):
         checks.append(check("holdout", "block", "Nothing to measure with",
                             "Every image is in the training set, so a score from it would only say how "
                             "well the model memorised. Split off a validation set before training.",
@@ -116,9 +116,10 @@ def report(summary: Mapping[str, Any], policy: HealthPolicy = HealthPolicy()) ->
         if smallest < policy.min_holdout:
             name = min(holdout, key=lambda key: holdout[key])
             checks.append(check("holdout", "warn", "The held-out set is small",
-                                f"{name} holds {_plural(smallest, 'image')}. A set this size measures a "
-                                f"model to about a percentage point, which is coarser than most of the "
-                                f"differences teams read from it.", value=smallest))
+                                f"{name} holds {_plural(smallest, 'image')}, below the configured minimum "
+                                f"of {policy.min_holdout:,}. Small score changes may reflect sampling variation. "
+                                "Choose evaluation size and per-class support for the metric and precision you need.",
+                                value=smallest))
         else:
             checks.append(check("holdout", "ok", "There is a set to measure with",
                                 " · ".join(f"{name} {n:,}" for name, n in sorted(holdout.items())),

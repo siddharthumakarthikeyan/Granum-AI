@@ -35,11 +35,12 @@ dependencies = [
     "numpy>=1.23",
     "cryptography>=41",
     "filelock>=3.13",
+    "pip>=23",
 ]
 
 [project.optional-dependencies]
 service = ["fastapi>=0.100", "uvicorn>=0.23"]
-desktop = ["pywebview>=5"]
+desktop = []  # The downloadable desktop ships its own Electron runtime; the CLI remains independent.
 pandas = ["pandas>=1.5"]
 images = ["pillow>=9"]
 vision = ["pillow>=9", "pycocotools>=2.0.8", "opencv-python-headless>=4.10"]

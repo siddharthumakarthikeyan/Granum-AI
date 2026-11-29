@@ -1,0 +1,14 @@
+#!/bin/sh
+# Used before package replacement/removal. Never terminate an engine or worker.
+set -eu
+for process in /proc/[0-9]*/exe; do
+  executable=$(readlink "$process" 2>/dev/null || true)
+  case "$executable" in
+    /opt/granum/*)
+      echo 'Granum is running. Finish or cancel active jobs, close the app, then run: granum app stop' >&2
+      echo 'Retry installation or removal after it stops. No process was force-stopped.' >&2
+      exit 1
+      ;;
+  esac
+done
+exit 0

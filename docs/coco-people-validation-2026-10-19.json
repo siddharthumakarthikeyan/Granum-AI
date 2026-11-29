@@ -1,6 +1,6 @@
 {
   "recorded_on": "2026-10-19",
-  "decision": "Core image pilot workflows exercised on real data. Accuracy improvement and superiority over 3LC are not established.",
+  "decision": "Core image pilot workflows exercised on real data. Accuracy improvement is not established.",
   "dataset": {
     "name": "Official COCO 2017 person, image-license-filtered CC BY 2.0 subset",
     "images": 1700,
@@ -270,9 +270,9 @@
       "evidence": "Mean delta -2.6580 AP points across three paired seeds."
     },
     {
-      "claim": "Faster annotation, reduced human effort, better than 3LC",
+      "claim": "Faster annotation and reduced human effort",
       "result": "not measured",
-      "evidence": "No timed human study and no matched 3LC execution."
+      "evidence": "No timed human study."
     },
     {
       "claim": "Full platform parity or production scale",
@@ -318,9 +318,7 @@
     "dataset_terms": "https://github.com/cocodataset/cocodataset.github.io/blob/master/dataset/termsofuse.htm",
     "image_license": "https://creativecommons.org/licenses/by/2.0/",
     "crowdhuman_terms": "https://www.crowdhuman.org/download.html",
-    "evaluation": "https://cocodataset.org/dataset/detection-eval.htm",
-    "3lc_platform": "https://3lc.ai/platform/",
-    "3lc_docs": "https://docs.3lc.ai/3lc/latest/introduction.html"
+    "evaluation": "https://cocodataset.org/dataset/detection-eval.htm"
   },
   "model_weights_sha256": {
     "yolo11n.pt": "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",

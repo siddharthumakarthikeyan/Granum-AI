@@ -119,6 +119,8 @@ OPTIONS: dict[str, Option] = {
             _parse_int,
         ),
         Option("log-file", "", "Log file path for the Granum logger.", "GRANUM_LOG_FILE"),
+        Option("service.max-active-jobs", 4, "Maximum concurrent background jobs (1–64); model tasks share one slot.",
+               "GRANUM_SERVICE_MAX_ACTIVE_JOBS", _parse_int),
         Option(
             "licence.server",
             "",
@@ -298,6 +300,9 @@ class Config:
             problems.append(f"log-level: {level!r} is not a valid level")
         if int(self.get("indexing.scan-interval")) <= 0:
             problems.append("indexing.scan-interval: must be greater than zero")
+        slots = self.get("service.max-active-jobs")
+        if type(slots) is not int or not 1 <= slots <= 64:
+            problems.append("service.max-active-jobs: must be an integer from 1 to 64")
         try:
             Url(self.get("project-root-url"))
         except (ValueError, TypeError) as exc:

@@ -13,6 +13,13 @@ from granum.core.schemas.geometry import BoundingBoxes2DSchema
 from granum.core.url import Url
 from granum.errors import TableError
 
+
+def image_reference(folder: Url, name: str) -> Url:
+    """Resolve a media reference without turning absolute converter paths into relatives."""
+    if Path(name).is_absolute() or "://" in name or name.startswith("<"):
+        return Url(name)
+    return folder / name
+
 IMAGE_STRATEGIES = ("copy", "symlink", "hardlink")
 
 

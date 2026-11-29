@@ -19,6 +19,7 @@ from uuid import uuid4
 from granum.core.config import Config, get_config
 from granum.core.layout import ProjectLayout, sanitize
 from granum.formats.coco import table_from_coco_data
+from granum.formats.coco_contract import valid_bbox
 from granum.importing.preflight import (
     PREFLIGHT_VERSION,
     PreflightError,
@@ -414,7 +415,7 @@ def _clean_annotation(
         effects["boxes_dropped_unknown_category"] += 1
         return None
     box = annotation.get("bbox")
-    if not (isinstance(box, list) and len(box) == 4 and all(_num(v) is not None for v in box)):
+    if not valid_bbox(box):
         effects["boxes_dropped_invalid"] += 1
         return None
     x, y, w, h = (float(v) for v in box)
