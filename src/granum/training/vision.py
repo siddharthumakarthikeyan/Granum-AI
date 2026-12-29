@@ -83,6 +83,11 @@ def _device(requested: str) -> str:
 
     if requested == "auto":
         return "cuda:0" if torch.cuda.is_available() else "cpu"
+    # The dashboard and Ultralytics name a GPU by its index ("0", or "0,1" for several);
+    # this trainer uses one device, so it takes the first.
+    first = requested.split(",")[0].strip()
+    if first.isdigit():
+        requested = f"cuda:{first}"
     if requested.startswith("cuda") and not torch.cuda.is_available():
         raise GranumError("CUDA was requested but is unavailable; install a compatible PyTorch build.")
     return requested

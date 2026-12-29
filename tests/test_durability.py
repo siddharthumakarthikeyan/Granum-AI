@@ -93,3 +93,35 @@ def test_newer_object_format_is_rejected(isolated_project):
     path.write_text(json.dumps(payload))
     with pytest.raises(granum.errors.GranumError, match="unsupported object format"):
         Table.from_url(table.url)
+
+
+def test_older_object_format_is_upgraded_on_read_without_rewriting(isolated_project, monkeypatch):
+    """A format change must not strand projects: older bodies are upgraded in memory."""
+    from granum.core.objects import base
+
+    table = Table.from_dict_data({"x": [1]})
+    path = Path(table.url.path) / OBJECT_FILENAME
+    stored = path.read_text()
+
+    def rename(payload):
+        payload["renamed"] = payload.pop("description", None)
+        return payload
+
+    monkeypatch.setattr(base, "SCHEMA_VERSION", 3)
+    with pytest.raises(granum.errors.GranumError, match="no upgrade path"):
+        base.read_object_payload(table.url)
+    monkeypatch.setattr(base, "MIGRATIONS", {1: rename, 2: lambda payload: {**payload, "added": True}})
+    upgraded = base.read_object_payload(table.url)
+    assert upgraded["format_version"] == 3 and upgraded["added"] is True and "description" not in upgraded
+    assert path.read_text() == stored
+
+
+def test_unreadable_object_format_is_refused(isolated_project):
+    table = Table.from_dict_data({"x": [1]})
+    path = Path(table.url.path) / OBJECT_FILENAME
+    for bad in (0, -1, "2", True):
+        payload = json.loads(path.read_text())
+        payload["format_version"] = bad
+        path.write_text(json.dumps(payload))
+        with pytest.raises(granum.errors.GranumError, match="unreadable object format"):
+            Table.from_url(table.url)

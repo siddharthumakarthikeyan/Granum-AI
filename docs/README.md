@@ -17,5 +17,6 @@ reviewed sample. See [Getting started](getting-started.md) for the lesson map an
 | [Operational hardening](hardening.md) | Operators and reviewers | Approval policy, draft recovery, shared HTTPS, durability, backup and upgrade rehearsal |
 | [Measured scale](scaling.md) | Operators and ML engineers | Reproducible workload results, view budgets, limitations |
 | [Release qualification](release-qualification.md) | Release owners | Build provenance, artifact checksums, publishing gates, manual qualification |
+| [Third-party software](third-party.md) | Release owners | Which licences apply to bundled, add-on and optional dependencies; open questions |
 | [Architecture](architecture.md) | Contributors | Data model, storage layout, components, design decisions |
 | [Development](development.md) | Contributors | Dev setup, tests, builds, CI, conventions |

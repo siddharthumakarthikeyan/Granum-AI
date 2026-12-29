@@ -905,6 +905,8 @@ button.decide.remove.on { background: var(--block); border-color: var(--block); 
 .form-section { display: flex; flex-direction: column; gap: 10px; }
 .form-section + .form-section { border-top: 1px solid var(--border); padding-top: 14px; }
 .form-section h3 { font: 600 13.5px var(--display); color: var(--text); }
+.form-section > summary { font: 600 13.5px var(--display); color: var(--text); cursor: pointer; }
+details.form-section:not([open]) { gap: 0; }
 .field > span:first-child { font-size: 12px; color: var(--text-2); font-weight: 500; }
 .epoch-input { display: flex; gap: 8px; align-items: center; }
 .epoch-input input {

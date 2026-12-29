@@ -279,6 +279,14 @@ class TrainingRequest(BaseModel):
     run_name: str | None = None
     release_id: str | None = None
     require_approved: bool = False
+    #: The recipe beyond the model and schedule. Each default leaves the trainer's own
+    #: choice in place, so a request that names none trains exactly as before.
+    #: 0 lets the trainer pick a batch size suited to the family.
+    batch: int = Field(0, ge=0, le=512)
+    seed: int = Field(0, ge=0, le=2**31 - 1)
+    #: "auto", "cpu", or CUDA device indices such as "0" or "0,1".
+    device: str = Field("auto", pattern=r"^(auto|cpu|\d{1,2}(,\d{1,2}){0,7})$")
+    workers: int = Field(2, ge=0, le=32)
 
 
 class ScreeningRequest(BaseModel):
@@ -3328,6 +3336,8 @@ def create_app(
             *(["--test-table", request.test_table] if request.test_table else []),
             *(["--track-learning"] if request.track_learning else []),
             *(["--compare-with", request.compare_with] if request.compare_with else []),
+            "--batch", str(request.batch), "--seed", str(request.seed),
+            "--device", request.device, "--workers", str(request.workers),
         ]
 
         def work(job: Any) -> Any:
@@ -3614,6 +3624,29 @@ def create_app(
 
     # -- checking labels with a model (one pass, no training) ------------------------
 
+    def _trusted_weights(weights: Any) -> Path | None:
+        """The recorded weights file, when it is somewhere this service may load a model from.
+
+        A weights file is read with pickle, so loading one runs whatever code it holds. A
+        run's metadata is plain JSON anyone with the project folder can write, so the path it
+        names is only followed into the training folder this service writes to, or a
+        configured scan root.
+        """
+        if not weights:
+            return None
+        try:
+            path = Path(str(weights)).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError):
+            return None
+        if not path.is_file():
+            return None
+        if config.project_root.scheme in ("", "file"):
+            from granum.cli.desktop import training_dir
+
+            if path.is_relative_to(training_dir(Path(config.project_root.path)).resolve()):
+                return path
+        return path if _within(Url(str(path)), _roots()) else None
+
     def _trained_models(project: str) -> list[dict[str, Any]]:
         """Runs of this project whose weights are still on this computer, newest first.
 
@@ -3626,8 +3659,7 @@ def create_app(
                 run = Run.from_url(entry.url)
             except GranumError:
                 continue
-            weights = run.parameters.get("weights")
-            if run.parameters.get("kind") == "screening" or not weights or not Path(str(weights)).exists():
+            if run.parameters.get("kind") == "screening" or _trusted_weights(run.parameters.get("weights")) is None:
                 continue
             found.append({
                 "name": run.name,
@@ -3674,7 +3706,11 @@ def create_app(
                 raise _error(404, f"no run named {weights_run!r} in {project} with weights on this computer")
             if model["framework"] not in (None, "yolo", "rtdetr"):
                 raise _error(400, f"{model['framework']} models cannot read labels yet; choose a YOLO or RT-DETR run")
-            weights = str(Run.from_url(ProjectLayout(config.project_root).run(project, weights_run)).parameters["weights"])
+            trusted = _trusted_weights(
+                Run.from_url(ProjectLayout(config.project_root).run(project, weights_run)).parameters.get("weights"))
+            if trusted is None:
+                raise _error(403, f"the weights recorded for {weights_run!r} are outside the training folder and scan roots")
+            weights = str(trusted)
             return weights, str(model["version"] or Path(weights).name)
         if pretrained not in version_ids("yolo"):
             raise _error(400, f"pretrained must be one of {version_ids('yolo')}")
