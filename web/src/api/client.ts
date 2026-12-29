@@ -350,6 +350,7 @@ export const api = {
     project: string; train_table: string; valid_table: string; test_table?: string | null; rounds: number;
     family: string; version: string; image_size: number; track_learning: boolean;
     compare_with?: string | null;
+    batch?: number; seed?: number; device?: string; workers?: number;
   }) => request<Job<TrainingResult>>("/api/training", undefined, payload),
 
   imageRounds: (url: string, table: string, example: number, good?: number) =>

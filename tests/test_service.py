@@ -542,6 +542,26 @@ def test_delete_project_removes_its_data_and_training_output(client, isolated_pr
     assert other.is_dir() and all(Path(p).exists() for p in paths)
 
 
+def test_models_only_offer_weights_from_the_training_folder(client, isolated_project, tmp_path):
+    """A weights file is unpickled when loaded, so a path a run merely names is not followed."""
+    api, _, _, run, _ = client
+    work = isolated_project.parent / "granum-training"
+    inside = work / "runs" / run.name / "weights" / "best.pt"
+    inside.parent.mkdir(parents=True)
+    inside.write_bytes(b"weights")
+    outside = tmp_path / "elsewhere" / "evil.pt"
+    outside.parent.mkdir(parents=True)
+    outside.write_bytes(b"weights")
+
+    run.set_parameters({"weights": str(outside), "framework": "yolo"})
+    assert api.get("/api/models", params={"project": "demo"}).json()["models"] == []
+    refused = api.post("/api/findings/screen", json={"project": "demo", "sets": {"train": "x"}, "weights_run": run.name})
+    assert refused.status_code in (400, 403, 404)
+
+    run.set_parameters({"weights": str(inside), "framework": "yolo"})
+    assert [m["name"] for m in api.get("/api/models", params={"project": "demo"}).json()["models"]] == [run.name]
+
+
 def test_rename_project_through_the_service(client, isolated_project):
     api, table, child, run, _ = client
     assert api.post("/api/projects/demo/rename", json={"new_name": "../x"}).status_code == 400
@@ -807,6 +827,18 @@ def test_review_isolate_return_delete_and_edit_boxes(client, tmp_path):
 
 
 # -- training -------------------------------------------------------------------
+
+
+def test_training_recipe_fields_are_validated_before_anything_starts(client):
+    """Batch, seed, device and workers are checked as part of the request itself."""
+    api, table, child, _, _ = client
+    base = {"project": "demo", "train_table": str(table.url), "valid_table": str(child.url)}
+    for bad in ({"batch": -1}, {"batch": 4096}, {"seed": -5}, {"workers": 99},
+                {"device": "cuda; rm -rf /"}, {"device": "--work-dir"}, {"device": ""}):
+        assert api.post("/api/training", json={**base, **bad}).status_code == 422, bad
+    for good in ({"batch": 0}, {"batch": 8, "seed": 7, "workers": 0}, {"device": "cpu"}, {"device": "0"}, {"device": "0,1"}):
+        # Accepted as a request; whether training can start depends on this computer.
+        assert api.post("/api/training", json={**base, **good}).status_code != 422, good
 
 
 def test_training_refuses_bad_requests_before_starting(client, monkeypatch):

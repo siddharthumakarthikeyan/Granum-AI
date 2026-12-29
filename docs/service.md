@@ -114,3 +114,12 @@ and a restarted service reconnects to trainers that are still running, so progre
 working. A dashboard run whose trainer died while no service was watching is marked **Interrupted**. Progress, phase and log lines are available from `GET /api/jobs/{id}`, and cancelling
 terminates the process and marks the run cancelled. Supported families are listed by
 `GET /api/training/status` with whether each is installed and the GPU found.
+
+Besides the datasets, model and epochs, a request may set `batch` (0 lets the trainer choose), `seed`,
+`device` (`auto`, `cpu`, or CUDA indices such as `0` or `0,1`) and `workers`. The dashboard offers them
+under **Advanced settings**; leaving them alone trains as before. Batch and seed are recorded on the run.
+RF-DETR takes batch and seed only and chooses its own device and data workers.
+
+Weights are read with pickle, so a run's recorded weights are used for label checks and pre-labelling
+only when the file is inside the training folder (`granum-training` beside the project root) or a
+configured scan root.

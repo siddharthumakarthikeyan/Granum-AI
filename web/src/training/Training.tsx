@@ -41,6 +41,11 @@ export function TrainDialog({ project, preset, onClose, onStarted }: {
   const [versionId, setVersionId] = useState("yolo26n.pt");
   const [imageSize, setImageSize] = useState(640);
   const [trackLearning, setTrackLearning] = useState(true);
+  // The recipe beyond model and schedule. Each default leaves the trainer's own choice.
+  const [batch, setBatch] = useState(0);
+  const [seed, setSeed] = useState(0);
+  const [device, setDevice] = useState("auto");
+  const [workers, setWorkers] = useState(2);
   const [compareWith, setCompareWith] = useState(preset?.compareWith ?? finished[0]?.name ?? "");
   const [status, setStatus] = useState<TrainingStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +106,10 @@ export function TrainDialog({ project, preset, onClose, onStarted }: {
       : testSet && (testSet === trainSet || testSet === validSet) ? "The test set must differ from the training and validation sets."
         : family && !family.installed ? `${family.name} is not installed (${family.install_hint}).`
           : !Number.isInteger(rounds) || rounds < 1 || rounds > 300 ? "Epochs must be between 1 and 300."
-            : null;
+            : !Number.isInteger(batch) || batch < 0 || batch > 512 ? "Batch size must be between 0 (automatic) and 512."
+              : !Number.isInteger(seed) || seed < 0 || seed > 2147483647 ? "Seed must be a whole number from 0."
+                : !Number.isInteger(workers) || workers < 0 || workers > 32 ? "Data workers must be between 0 and 32."
+                  : null;
 
   const start = async () => {
     setStarting(true);
@@ -112,6 +120,7 @@ export function TrainDialog({ project, preset, onClose, onStarted }: {
         family: familyId, version: versionId,
         image_size: family?.supports_closer ? imageSize : 640,
         track_learning: trackLearning,
+        batch, seed, device, workers,
         compare_with: compatibleComparison || null,
         release_id: release?.id,
         require_approved: release?.approval === "approved",
@@ -292,6 +301,36 @@ export function TrainDialog({ project, preset, onClose, onStarted }: {
           Record per-sample metrics and predictions every epoch
         </label>
       </div>
+
+      <details className="form-section">
+        <summary>Advanced settings</summary>
+        <div className="field-pair">
+          <label className="field">
+            <span>Batch size (0 = automatic)</span>
+            <input type="number" min={0} max={512} value={batch} onChange={(e) => setBatch(Number(e.target.value))} aria-label="Batch size" />
+          </label>
+          <label className="field">
+            <span>Device</span>
+            <div className="select-wrap">
+              <select value={device} onChange={(e) => setDevice(e.target.value)} aria-label="Device">
+                <option value="auto">Automatic</option>
+                <option value="0">GPU 0</option>
+                <option value="cpu">CPU</option>
+              </select>
+            </div>
+          </label>
+        </div>
+        <div className="field-pair">
+          <label className="field">
+            <span>Seed</span>
+            <input type="number" min={0} value={seed} onChange={(e) => setSeed(Number(e.target.value))} aria-label="Seed" />
+          </label>
+          <label className="field">
+            <span>Data workers</span>
+            <input type="number" min={0} max={32} value={workers} onChange={(e) => setWorkers(Number(e.target.value))} aria-label="Data workers" />
+          </label>
+        </div>
+      </details>
 
       {error && <p className="form-error">{error}</p>}
     </Modal>

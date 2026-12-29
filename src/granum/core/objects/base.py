@@ -21,6 +21,32 @@ from granum.errors import GranumError, ImmutableError, ObjectNotFoundError
 
 SCHEMA_VERSION = 1
 
+#: How an object body written by an earlier Granum is read by this one. Each entry takes a
+#: body at the format it is keyed by and returns it at the next format; they are applied in
+#: order until the body is current. Stored objects are immutable, so the upgrade happens in
+#: memory on every read and the file on disk is never rewritten: an older Granum can still
+#: open the same project. A format change must add its step here in the same commit that
+#: raises SCHEMA_VERSION.
+MIGRATIONS: dict[int, Any] = {}
+
+
+def upgrade_object_payload(payload: dict[str, Any], url: Any = None) -> dict[str, Any]:
+    """Bring an object body up to the current format, or say why it cannot be read."""
+    version = payload.get("format_version", 1)
+    where = f" at {url}" if url is not None else ""
+    if not isinstance(version, int) or isinstance(version, bool) or version < 1:
+        raise GranumError(f"unreadable object format {version!r}{where}")
+    if version > SCHEMA_VERSION:
+        raise GranumError(f"unsupported object format {version}; upgrade Granum before opening {url}")
+    while version < SCHEMA_VERSION:
+        step = MIGRATIONS.get(version)
+        if step is None:
+            raise GranumError(f"object format {version}{where} has no upgrade path to format {SCHEMA_VERSION} in this Granum")
+        payload = step(dict(payload))
+        version += 1
+        payload["format_version"] = version
+    return payload
+
 
 def utcnow() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="microseconds")
@@ -68,10 +94,7 @@ def read_object_payload(url: Url) -> dict[str, Any]:
     target = Url(url) / OBJECT_FILENAME
     if not target.exists():
         raise ObjectNotFoundError(f"no Granum object at {url} (expected {OBJECT_FILENAME})")
-    payload = json.loads(target.read_text())
-    if payload.get("format_version", 1) != SCHEMA_VERSION:
-        raise GranumError(f"unsupported object format {payload.get('format_version')}; upgrade Granum before opening {url}")
-    return payload
+    return upgrade_object_payload(json.loads(target.read_text()), url)
 
 
 def write_object_payload(url: Url, payload: dict[str, Any]) -> Url:

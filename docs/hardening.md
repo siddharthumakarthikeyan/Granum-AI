@@ -156,8 +156,10 @@ Restoring a large Parquet file currently materializes its rows and can require s
 For an upgrade: retain the old app and an offline snapshot, restore into a disposable separate root,
 verify image bytes/review logs/releases/run references, then test read/edit/approval/training selection.
 Unversioned legacy objects are read as format 1; future formats fail explicitly. Do not assume older
-applications can read future formats. The original project remains your rollback; no automatic in-place
-schema migration is claimed. Unusual non-media path fields may require re-review after relocation.
+applications can read future formats. Objects written in an older format are upgraded in memory each time
+they are read (`granum.core.objects.base.MIGRATIONS`) and the stored file is never rewritten, so the
+original project remains your rollback. There is one format today, so no upgrade step exists yet; a
+format change must ship its step in the same release. Unusual non-media path fields may require re-review after relocation.
 
 ## Qualification boundary
 

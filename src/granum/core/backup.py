@@ -21,7 +21,12 @@ import pyarrow.parquet as pq
 from granum import __version__
 from granum.core.integrity import file_digest, media_manifest
 from granum.core.layout import OBJECT_FILENAME, ProjectLayout
-from granum.core.objects.base import read_object_payload, touch_index_markers, utcnow
+from granum.core.objects.base import (
+    SCHEMA_VERSION,
+    read_object_payload,
+    touch_index_markers,
+    utcnow,
+)
 from granum.core.objects.table import Table
 from granum.core.projects import check_name
 from granum.core.storage import fsync_directory, locked, workspace_lock
@@ -226,7 +231,7 @@ def restore_project(archive_path: Path, *, root: Url, name: str | None = None, m
             for path in _files(project_stage):
                 if path.suffix == ".json":
                     data = json.loads(path.read_text())
-                    if path.name == OBJECT_FILENAME and data.get("format_version", 1) != 1:
+                    if path.name == OBJECT_FILENAME and data.get("format_version", 1) > SCHEMA_VERSION:
                         raise BackupError("snapshot contains a newer object format")
                     Url(path).write_text(json.dumps(rewrite(data), indent=2))
                 elif path.suffix == ".jsonl":
